@@ -18,6 +18,8 @@ enum Places {
         let request = MKLocalSearch.Request()
         request.naturalLanguageQuery = query
         request.resultTypes = [.address, .pointOfInterest]
+        // Mountains, craters, valleys… (e.g. "Makhtesh Ramon") — macOS 15 and later.
+        if #available(macOS 15.0, *) { request.resultTypes.insert(.physicalFeature) }
         guard let response = try? await MKLocalSearch(request: request).start() else { return [] }
         return response.mapItems.map { item in
             let p = item.placemark

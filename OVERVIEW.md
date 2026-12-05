@@ -45,7 +45,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Services/SightingStore.swift` | Your sightings: add, delete, save |
 | `Services/RangeStore.swift` | Where a species lives: iNaturalist observation grid → continents (%), saved to ranges.json |
 | `Services/SimilarStore.swift` | Look-alike species ("often confused with"), saved to similar.json |
-| `Services/ExploreStore.swift` | Explore: place search, species recorded in a place/radius, individual observations |
+| `Services/ExploreStore.swift` | Explore: place search (iNaturalist + Apple Maps), species recorded in a place/radius, individual observations |
 | `Services/Places.swift` | Place-name search and "what country is this point?" |
 | `Services/Storage.swift` | Reading/writing the JSON files |
 | `Views/ContentView.swift` | Window layout: toolbar switch (⌘1–6: Species · Map · Explore · Checklists · Tree · Progress) + current screen; first-run download screen |
@@ -92,6 +92,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | Blurred (obscured) locations shown as grey "approximate" pins | iNaturalist hides exact spots of threatened species from poachers; we respect that |
 | Checklists defined in code from families or hand-picked slots | Stay correct automatically as the species list updates |
 | Explore: clicking a species shows its sightings in the park (right side); an "Open species page" button goes to its page, which has "‹ Back to <park>" (⌘[) | A click to look shouldn't leave the park; Explore remembers park, species, filter and position |
+| Explore search also asks Apple Maps; those results explore a 10 km circle around the spot | iNaturalist only has parks someone drew an outline for — most Israeli parks (Ramon Crater, Carmel, Ein Gedi) are missing |
 
 ## Roadmap
 
@@ -110,7 +111,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 - [x] Look-alike species on each species page
 - [x] Themed checklists (13 lists)
 - [x] Explore: search a park or click the map → species there, new-for-me, observation map + list
-- [ ] Explore: also search Apple Maps, for parks iNaturalist has no boundary for (e.g. Ramon Crater, Carmel)
+- [x] Explore: also search Apple Maps, for parks iNaturalist has no boundary for (e.g. Ramon Crater, Carmel)
 
 ### v2 — photographer features
 - [ ] Attach your own photo to a sighting

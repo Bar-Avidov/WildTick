@@ -83,6 +83,11 @@ struct INatObservation: Identifiable, Hashable {
 @MainActor @Observable
 final class ExploreStore {
     private(set) var placeResults: [INatPlace] = []
+    /// Same search on Apple Maps — for parks iNaturalist has no boundary for
+    /// (e.g. Ramon Crater). Explored as a circle around the point.
+    private(set) var appleResults: [Places.Result] = []
+    /// True once a search finished with nothing on either side.
+    private(set) var noResults = false
     private(set) var speciesCounts: [String: [PlaceSpeciesCount]] = [:]
     private(set) var observations: [String: [INatObservation]] = [:]
     private(set) var observationTotals: [String: Int] = [:]
@@ -95,7 +100,9 @@ final class ExploreStore {
 
     func searchPlaces(_ query: String) async {
         let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { placeResults = []; return }
+        guard !q.isEmpty else { clearPlaceResults(); return }
+        // Ask Apple Maps at the same time as iNaturalist.
+        async let apple = Places.search(q)
         struct Response: Decodable {
             struct Result: Decodable {
                 struct BBox: Decodable { let coordinates: [[[Double]]] }
@@ -106,17 +113,22 @@ final class ExploreStore {
             }
             let results: [Result]
         }
-        guard let data = try? await get("places/autocomplete", [.init(name: "q", value: q), .init(name: "per_page", value: "12")]),
-              let response = try? decoder.decode(Response.self, from: data) else { return }
-        placeResults = response.results.compactMap { r in
-            guard let ring = r.boundingBoxGeojson?.coordinates.first, !ring.isEmpty else { return nil }
-            let lngs = ring.map { $0[0] }, lats = ring.map { $0[1] }
-            return INatPlace(id: r.id, name: r.displayName ?? r.name,
-                             minLat: lats.min()!, maxLat: lats.max()!, minLng: lngs.min()!, maxLng: lngs.max()!)
+        var inat: [INatPlace] = []
+        if let data = try? await get("places/autocomplete", [.init(name: "q", value: q), .init(name: "per_page", value: "12")]),
+           let response = try? decoder.decode(Response.self, from: data) {
+            inat = response.results.compactMap { r in
+                guard let ring = r.boundingBoxGeojson?.coordinates.first, !ring.isEmpty else { return nil }
+                let lngs = ring.map { $0[0] }, lats = ring.map { $0[1] }
+                return INatPlace(id: r.id, name: r.displayName ?? r.name,
+                                 minLat: lats.min()!, maxLat: lats.max()!, minLng: lngs.min()!, maxLng: lngs.max()!)
+            }
         }
+        placeResults = inat
+        appleResults = Array(await apple.prefix(8))
+        noResults = placeResults.isEmpty && appleResults.isEmpty
     }
 
-    func clearPlaceResults() { placeResults = [] }
+    func clearPlaceResults() { placeResults = []; appleResults = []; noResults = false }
 
     // MARK: Species in a place
 

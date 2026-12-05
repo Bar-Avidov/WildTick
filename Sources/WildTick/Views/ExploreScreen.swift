@@ -26,7 +26,12 @@ struct ExploreScreen: View {
         .navigationTitle("Explore")
         .onAppear {
             // Coming back from a species page: show the park's name in the search box again.
-            if query.isEmpty, case .place(let p) = nav.exploreTarget { query = p.name }
+            if query.isEmpty, let target = nav.exploreTarget {
+                switch target {
+                case .place(let p): query = p.name
+                case .point(_, _, _, let name): query = name
+                }
+            }
         }
         .task(id: nav.exploreTarget) {
             if let target = nav.exploreTarget {
@@ -41,8 +46,11 @@ struct ExploreScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             searchBar.padding(10)
             Divider()
-            if !exploreStore.placeResults.isEmpty {
+            if !exploreStore.placeResults.isEmpty || !exploreStore.appleResults.isEmpty {
                 placeResults
+            } else if exploreStore.noResults {
+                ContentUnavailableView("No places found", systemImage: "magnifyingglass",
+                                       description: Text("Try another spelling, or use **What's here?** on the Map and click the spot."))
             } else if let target = nav.exploreTarget {
                 speciesList(for: target)
             } else {
@@ -68,23 +76,53 @@ struct ExploreScreen: View {
         .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
     }
 
+    /// Two kinds of results:
+    /// - iNaturalist places: official park outlines → only sightings inside the park.
+    /// - Apple Maps places: just a point → sightings within 10 km (change it with the radius picker).
     private var placeResults: some View {
-        List(exploreStore.placeResults) { place in
-            Button {
-                choose(place)
-            } label: {
-                Label(place.name, systemImage: "mappin.and.ellipse")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+        List {
+            if !exploreStore.placeResults.isEmpty {
+                Section("Parks & places on iNaturalist") {
+                    ForEach(exploreStore.placeResults) { place in
+                        Button { choose(place) } label: {
+                            Label(place.name, systemImage: "mappin.and.ellipse")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
-            .buttonStyle(.plain)
+            if !exploreStore.appleResults.isEmpty {
+                Section {
+                    ForEach(exploreStore.appleResults) { place in
+                        Button { choose(place) } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(place.name)
+                                    if !place.subtitle.isEmpty {
+                                        Text(place.subtitle).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            } icon: {
+                                Image(systemName: "scope")
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text("On Apple Maps · explores around the spot")
+                }
+            }
         }
     }
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("What could I see here?").font(.title2.bold())
-            Text("Search a national park or reserve to see every mammal recorded there on iNaturalist — most observed first, with the ones you haven't seen yet highlighted.")
+            Text("Search a national park, reserve or any place to see every mammal recorded there on iNaturalist — most observed first, with the ones you haven't seen yet highlighted.")
                 .foregroundStyle(.secondary)
             Text("Or use **What's here?** on the Map to explore around any point.")
                 .font(.callout).foregroundStyle(.secondary)
@@ -236,6 +274,13 @@ struct ExploreScreen: View {
         query = place.name
         exploreStore.clearPlaceResults()
         nav.explore(.place(place))
+    }
+
+    /// Apple Maps result: no park outline, so explore a 10 km circle around it.
+    private func choose(_ place: Places.Result) {
+        query = place.name
+        exploreStore.clearPlaceResults()
+        nav.explore(.point(latitude: place.latitude, longitude: place.longitude, radiusKm: 10, name: place.name))
     }
 }
 
