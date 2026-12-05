@@ -62,7 +62,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Views/SpeciesDetailView.swift` | One species: names/info left, photo top right; About (Wikipedia); range map; look-alikes; your sightings |
 | `Views/RangeMapView.swift` | "Where it lives": mini map with iNaturalist grid overlay (cached on disk) + your pins, continent chips |
 | `Views/FitAboveDock.swift` | `.fitAboveDock(...)`: pop-up sheets size themselves to end above the Dock — use it for every sheet |
-| `Views/LogSightingSheet.swift` | The sighting form: one date + place, many species — tick from "recorded here" (iNaturalist) or add by name; one sighting saved per species |
+| `Views/LogSightingSheet.swift` | The sighting form: one date + place, many species — "Add a species by name" box (Return adds the top result), "Your list", then "Recorded here" (iNaturalist) to tick; ⌘Return saves one sighting per species |
 | `Views/MapScreen.swift` | World map of photo pins, Drop Pin mode, place search, satellite |
 | `Views/ProgressScreen.swift` | Scoreboard: total, by order, countries, recent |
 | `scripts/build-app.sh` | Builds `build/WildTick.app` (with the icon) and installs it in /Applications (`--no-install` to skip) |

@@ -31,6 +31,7 @@ struct LogSightingSheet: View {
     /// or a 15 km circle around the pin.
     @State private var park: ExploreTarget?
     @State private var showAllSuggestions = false
+    @FocusState private var searchFocused: Bool
 
     init(species: Species? = nil, coordinate: CLLocationCoordinate2D? = nil, park: ExploreTarget? = nil) {
         _chosen = State(initialValue: species.map { [$0] } ?? [])
@@ -61,6 +62,7 @@ struct LogSightingSheet: View {
                     DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                 }
                 whereSection
+                addSpeciesSection
                 chosenSection
                 suggestionsSection
                 Section("Notes (saved with every species)") {
@@ -80,7 +82,9 @@ struct LogSightingSheet: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Button(chosen.count > 1 ? "Save \(chosen.count) Sightings" : "Save Sighting", action: save)
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.return, modifiers: .command)   // plain Return adds a species
+                    .buttonStyle(.borderedProminent)
+                    .help("Save (⌘Return)")
                     .disabled(chosen.isEmpty || coordinate == nil)
             }
             .padding(16)
@@ -157,44 +161,94 @@ struct LogSightingSheet: View {
         }
     }
 
-    // MARK: - Species you saw
+    // MARK: - Add a species by name
 
-    @ViewBuilder private var chosenSection: some View {
-        Section(chosen.isEmpty ? "Species you saw" : "Species you saw (\(chosen.count))") {
-            ForEach(chosen) { s in
-                HStack(spacing: 10) {
-                    SpeciesThumbnail(url: s.photoURL(.small), size: 32)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(s.displayName).fontWeight(.semibold)
-                        Text(s.scientificName).font(.caption).italic().foregroundStyle(.secondary)
+    /// The search box and its results live in ONE form row. (As separate rows, every letter
+    /// typed added/removed rows, which threw the cursor out of the box.)
+    @ViewBuilder private var addSpeciesSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Type a name, e.g. Leopard or Panthera pardus", text: $speciesQuery)
+                        .textFieldStyle(.plain)
+                        .focused($searchFocused)
+                        .onSubmit { if let first = speciesResults.first { add(first) } }
+                    if !speciesQuery.isEmpty {
+                        Button { speciesQuery = "" } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    Spacer()
-                    Button { toggle(s) } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Remove")
                 }
-            }
-            TextField(chosen.isEmpty ? "Search by common or scientific name" : "Add another species by name",
-                      text: $speciesQuery)
-            if !speciesQuery.isEmpty {
-                ForEach(speciesStore.search(speciesQuery, limit: 8)) { s in
-                    Button {
-                        if !isChosen(s) { chosen.append(s) }
-                        speciesQuery = ""
-                    } label: {
+                .padding(8)
+                .background(.background, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7)
+                    .stroke(searchFocused ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: searchFocused ? 2 : 1))
+
+                ForEach(speciesResults) { s in
+                    Button { add(s) } label: {
                         HStack {
                             SpeciesThumbnail(url: s.photoURL(.small), size: 28)
                             Text(s.displayName)
-                            Text(s.scientificName).italic().foregroundStyle(.secondary)
+                            Text(s.scientificName).italic().foregroundStyle(.secondary).lineLimit(1)
                             Spacer()
-                            if isChosen(s) { Image(systemName: "checkmark").foregroundStyle(.green) }
+                            if isChosen(s) {
+                                Image(systemName: "checkmark").foregroundStyle(.green)
+                            } else {
+                                Image(systemName: "plus.circle").foregroundStyle(Color.accentColor)
+                            }
                         }
+                        .padding(.vertical, 2)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
+                if !speciesQuery.isEmpty && speciesResults.isEmpty {
+                    Text("No species called “\(speciesQuery)”").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Label("Add a species by name", systemImage: "plus.magnifyingglass")
+        } footer: {
+            Text("Press Return to add the top result. Or tick species from the list below.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var speciesResults: [Species] {
+        speciesQuery.trimmingCharacters(in: .whitespaces).isEmpty ? [] : speciesStore.search(speciesQuery, limit: 6)
+    }
+
+    private func add(_ s: Species) {
+        if !isChosen(s) { chosen.append(s) }
+        speciesQuery = ""
+        searchFocused = true   // ready for the next name
+    }
+
+    // MARK: - Your list
+
+    @ViewBuilder private var chosenSection: some View {
+        if !chosen.isEmpty {
+            Section {
+                ForEach(chosen) { s in
+                    HStack(spacing: 10) {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        SpeciesThumbnail(url: s.photoURL(.small), size: 32)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(s.displayName).fontWeight(.semibold)
+                            Text(s.scientificName).font(.caption).italic().foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button { toggle(s) } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Remove")
+                    }
+                }
+            } header: {
+                Text("Your list (\(chosen.count))")
             }
         }
     }
