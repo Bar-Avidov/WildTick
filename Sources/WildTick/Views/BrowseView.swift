@@ -14,6 +14,7 @@ struct BrowseView: View {
         case scientific = "Scientific name (A–Z)"
         case taxonomic = "Taxonomic"
         case recentlySeen = "Recently seen"
+        case rarest = "Rarest first"
 
         var id: String { rawValue }
         var symbol: String {
@@ -23,6 +24,7 @@ struct BrowseView: View {
             case .scientific: "character.book.closed"
             case .taxonomic: "arrow.triangle.branch"
             case .recentlySeen: "clock"
+            case .rarest: "diamond.fill"
             }
         }
         /// Shown in the footer: "6,880 species · sorted by …"
@@ -33,6 +35,7 @@ struct BrowseView: View {
             case .scientific: "scientific name, A–Z"
             case .taxonomic: "order and family, as in the Tree"
             case .recentlySeen: "your most recent sightings first"
+            case .rarest: "rarity (fewest wild sightings on iNaturalist first)"
             }
         }
     }
@@ -40,6 +43,7 @@ struct BrowseView: View {
     @Environment(SpeciesStore.self) private var speciesStore
     @Environment(SightingStore.self) private var sightingStore
     @Environment(AppNavigation.self) private var nav
+    @Environment(RarityStore.self) private var rarityStore
     @State private var query = ""
     @State private var seenFilter: SeenFilter = .all
     @State private var threatenedOnly = false
@@ -198,6 +202,17 @@ struct BrowseView: View {
                 case (nil, nil): return byPopularity(a, b)
                 }
             }
+        case .rarest:
+            // Rarity level first, then fewest wild sightings; species never photographed
+            // in the wild come last within "Very rare" so the list starts with real, seeable ones.
+            func key(_ s: Species) -> (Int, Int) {
+                let n = rarityStore.wildSightings[s.id] ?? 0
+                return (-(rarityStore.rarity(of: s)?.rawValue ?? 0), n == 0 ? Int.max : n)
+            }
+            return list.sorted { a, b in
+                let ka = key(a), kb = key(b)
+                return ka != kb ? ka < kb : byPopularity(a, b)
+            }
         }
     }
 
@@ -236,6 +251,7 @@ struct BrowseView: View {
 struct SpeciesRow: View {
     let species: Species
     let isSeen: Bool
+    @Environment(RarityStore.self) private var rarityStore
 
     var body: some View {
         HStack(spacing: 10) {
@@ -249,6 +265,7 @@ struct SpeciesRow: View {
                     .foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
+            if let rarity = rarityStore.rarity(of: species) { RarityBadge(rarity: rarity) }
             if isSeen {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(.green)

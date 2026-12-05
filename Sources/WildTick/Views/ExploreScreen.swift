@@ -290,6 +290,7 @@ struct ExploreSpeciesRow: View {
     let count: Int
     let maxCount: Int
     let isSeen: Bool
+    @Environment(RarityStore.self) private var rarityStore
 
     var body: some View {
         HStack(spacing: 10) {
@@ -299,7 +300,10 @@ struct ExploreSpeciesRow: View {
                     Text(species.displayName).fontWeight(isSeen ? .regular : .semibold).lineLimit(1)
                     if let status = species.status, status >= .nearThreatened { StatusBadge(status: status) }
                 }
-                Text(species.scientificName).font(.caption).italic().foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(species.scientificName).font(.caption).italic().foregroundStyle(.secondary).lineLimit(1)
+                    if let rarity = rarityStore.rarity(of: species) { RarityBadge(rarity: rarity) }
+                }
             }
             Spacer(minLength: 6)
             VStack(alignment: .trailing, spacing: 3) {

@@ -7,6 +7,7 @@ struct SpeciesDetailView: View {
     @Environment(SpeciesStore.self) private var speciesStore
     @Environment(SightingStore.self) private var sightingStore
     @Environment(AppNavigation.self) private var nav
+    @Environment(RarityStore.self) private var rarityStore
     @State private var showingLogSheet = false
 
     /// One line of the Order/Family table: English name in bold, Latin in italics.
@@ -108,6 +109,10 @@ struct SpeciesDetailView: View {
                 Text(species.scientificName).font(.title3).italic().foregroundStyle(.secondary)
                 if let status = species.status {
                     StatusBadge(status: status, long: true).padding(.top, 2)
+                }
+                if let rarity = rarityStore.rarity(of: species) {
+                    RarityBadge(rarity: rarity, wildSightings: rarityStore.count(of: species), long: true)
+                        .padding(.top, 2)
                 }
             }
 

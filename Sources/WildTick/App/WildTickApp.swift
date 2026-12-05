@@ -11,6 +11,7 @@ struct WildTickApp: App {
     @State private var similarStore = SimilarStore()
     @State private var exploreStore = ExploreStore()
     @State private var wikiStore = WikiStore()
+    @State private var rarityStore = RarityStore(groupID: SpeciesGroup.mammals.id)
 
     var body: some Scene {
         WindowGroup("WildTick") {
@@ -22,8 +23,12 @@ struct WildTickApp: App {
                 .environment(similarStore)
                 .environment(exploreStore)
                 .environment(wikiStore)
+                .environment(rarityStore)
                 .frame(minWidth: 1000, minHeight: 650)
-                .task { await speciesStore.load() }
+                .task {
+                    await speciesStore.load()
+                    await rarityStore.loadIfNeeded()   // after, so we never hit iNaturalist twice at once
+                }
         }
         .commands {
             CommandGroup(replacing: .newItem) {}   // no "New Window" clutter

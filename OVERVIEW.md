@@ -45,6 +45,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Services/SightingStore.swift` | Your sightings: add, delete, save |
 | `Services/RangeStore.swift` | Where a species lives: iNaturalist observation grid → continents (%) and map zoom, saved to ranges.json; whether a "known range" map exists (known-ranges.json) |
 | `Services/SimilarStore.swift` | Look-alike species ("often confused with"), saved to similar.json |
+| `Services/RarityStore.swift` | Wild sightings per species (one ~10-request download, refreshed every 60 days), saved to rarity-40151.json |
 | `Services/WikiStore.swift` | Wikipedia opening paragraph per species (comes with iNaturalist's species data), saved to wikipedia.json |
 | `Services/ExploreStore.swift` | Explore: place search (iNaturalist + Apple Maps), species recorded in a place/radius, individual observations |
 | `Services/Places.swift` | Place-name search and "what country is this point?" |
@@ -53,6 +54,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Views/TreeScreen.swift` | Cladogram of the orders; green = branches you've seen; click to browse |
 | `Views/ExploreScreen.swift` | "What could I see here?": park search, species most-observed first, park overview map; click a species → `ParkSightingsSection` (its sightings there) + "Open species page" button |
 | `Views/ChecklistsScreen.swift` | Checklist cards with progress; open one to tick through it |
+| `Models/Rarity.swift` | Rarity 1–5 (Common → Very rare): formula + the ◆◆◆◇◇ badge |
 | `Views/AboutSection.swift` | "About": the Wikipedia paragraph on the species page, with More/Less |
 | `Views/LookAlikesSection.swift` | "Often confused with" cards on the species page |
 | `Views/BrowseView.swift` | Species list with search, seen/not-seen and order filters |
@@ -85,6 +87,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | Range = iNaturalist observations (verified, non-captive), not expert range maps | Free, global, every species; zoo animals excluded; introduced populations included (useful for ID) |
 | Plus an optional pink "Known range" layer (iNaturalist's expert range maps, mostly IUCN), when one exists | Fills gaps where few people photograph (e.g. wolves in Asia); light tiles (a few KB). iNaturalist's AI "expected range" was skipped: ~500 KB per tile |
 | Map zoom: cells with ≥0.2% of sightings (min 3); spread over >220° of longitude → whole world | The old 1% rule cut off big but less-photographed parts of a range (Grey Wolf in Asia) |
+| Rarity 1–5 = wild iNaturalist sightings in 10× steps (5,000+ · 500+ · 50+ · 5+ · under 5), one level rarer if Endangered/Critically Endangered | Public, covers every species, zoo photos excluded (Giant Panda: 1,595 photos, 32 wild). Measures how often people *see* it — under-photographed regions look rarer |
 | Continents from simple lat/lng boxes on an ~11° grid | One request per species; precise enough for "African or South American?" |
 | Mini map uses AppKit MKMapView, not SwiftUI Map | SwiftUI's Map can't draw tile overlays yet |
 | Range map opens already zoomed; 512-px tiles; tiles cached 30 days in ~/Library/Caches/WildTick/tiles | Each iNaturalist tile takes ~1 s to generate: avoid loading twice, request 4× fewer, never re-download |
@@ -113,6 +116,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 - [x] "Where it lives" on each species: mini range map + continent percentages
 - [x] Better range map: smarter zoom + "Known range" layer
 - [x] Wikipedia summary ("About") on each species page
+- [x] Rarity 1–5 on species pages, lists and Explore; "Rarest first" sort
 - [x] Conservation status badges + "Threatened" filter
 - [x] Look-alike species on each species page
 - [x] Themed checklists (13 lists)
