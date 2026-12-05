@@ -45,7 +45,7 @@ struct LookAlikesSection: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 ZStack(alignment: .topTrailing) {
-                    PhotoFrame(url: s.photoURL(.small), width: 120, height: 90, cornerRadius: 8)
+                    PhotoFrame(url: s.photoURL(.small), width: 120, height: 90, cornerRadius: 8).photoPreview(s)
                     if isSeen {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(.white, .green)

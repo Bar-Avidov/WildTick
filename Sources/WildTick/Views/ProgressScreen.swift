@@ -97,7 +97,7 @@ struct ProgressScreen: View {
             ForEach(sightingStore.sightings.sorted { $0.date > $1.date }.prefix(10)) { s in
                 let species = speciesStore.byID[s.speciesID]
                 HStack(spacing: 8) {
-                    SpeciesThumbnail(url: species?.photoURL(.small), size: 32)
+                    SpeciesThumbnail(url: species?.photoURL(.small), size: 32).photoPreview(species)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(species?.displayName ?? "Unknown").font(.callout.weight(.medium))
                         Text("\(s.placeName) · \(s.date.formatted(date: .abbreviated, time: .omitted))")

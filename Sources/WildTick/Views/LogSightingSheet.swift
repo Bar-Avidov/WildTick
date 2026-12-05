@@ -195,7 +195,7 @@ struct LogSightingSheet: View {
                 ForEach(speciesResults) { s in
                     Button { add(s) } label: {
                         HStack {
-                            SpeciesThumbnail(url: s.photoURL(.small), size: 28)
+                            SpeciesThumbnail(url: s.photoURL(.small), size: 28).photoPreview(s)
                             Text(s.displayName)
                             Text(s.scientificName).italic().foregroundStyle(.secondary).lineLimit(1)
                             Spacer()
@@ -240,7 +240,7 @@ struct LogSightingSheet: View {
                 ForEach(chosen) { s in
                     HStack(spacing: 10) {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                        SpeciesThumbnail(url: s.photoURL(.small), size: 32)
+                        SpeciesThumbnail(url: s.photoURL(.small), size: 32).photoPreview(s)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(s.displayName).fontWeight(.semibold)
                             Text(s.scientificName).font(.caption).italic().foregroundStyle(.secondary)
@@ -305,7 +305,7 @@ struct LogSightingSheet: View {
                 Image(systemName: isChosen(s) ? "checkmark.square.fill" : "square")
                     .font(.title3)
                     .foregroundStyle(isChosen(s) ? Color.green : .secondary)
-                SpeciesThumbnail(url: s.photoURL(.small), size: 30)
+                SpeciesThumbnail(url: s.photoURL(.small), size: 30).photoPreview(s)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 5) {
                         Text(s.displayName).fontWeight(isChosen(s) ? .semibold : .regular)

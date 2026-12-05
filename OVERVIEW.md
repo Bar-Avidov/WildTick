@@ -62,6 +62,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Views/BrowseView.swift` | Species list with search, seen/not-seen and order filters |
 | `Views/SpeciesDetailView.swift` | One species: names/info left, photo top right; About (Wikipedia); range map; look-alikes; your sightings |
 | `Views/RangeMapView.swift` | "Where it lives": mini map with iNaturalist grid overlay (cached on disk) + your pins, continent chips |
+| `Views/HoverPreview.swift` | `.photoPreview(...)`: rest the mouse on a small photo → big 500-px version pops up (form, lists, Explore, look-alikes, Journal, Progress) |
 | `Views/SearchBox.swift` | The one search box used everywhere: 🔍 + text + ✕, click anywhere in it to type |
 | `Views/FitAboveDock.swift` | `.fitAboveDock(...)`: pop-up sheets size themselves to end above the Dock — use it for every sheet |
 | `Views/JournalScreen.swift` | Journal (⌘7): visits (day + place) newest first, grouped by year, searchable; a visit's map, notes and species; edit / add species / delete |

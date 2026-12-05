@@ -291,7 +291,7 @@ struct ExploreSpeciesRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            PhotoFrame(url: species.photoURL(.small), width: 56, height: 42)
+            PhotoFrame(url: species.photoURL(.small), width: 56, height: 42).photoPreview(species)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(species.displayName).fontWeight(isSeen ? .regular : .semibold).lineLimit(1)
@@ -395,6 +395,8 @@ struct ObservationRow: View {
     var body: some View {
         HStack(spacing: 10) {
             PhotoFrame(url: observation.photoURL, width: 56, height: 42)
+                .photoPreview(url: observation.photoURL, title: observation.date ?? "Sighting",
+                              subtitle: [observation.placeGuess, observation.observer.map { "by \($0)" }].compactMap { $0 }.joined(separator: " · "))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(observation.date ?? "Unknown date").fontWeight(.medium)

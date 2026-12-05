@@ -255,7 +255,7 @@ struct SpeciesRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            PhotoFrame(url: species.photoURL(.small), width: 56, height: 42)
+            PhotoFrame(url: species.photoURL(.small), width: 56, height: 42).photoPreview(species)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(species.displayName).fontWeight(.medium).lineLimit(1)

@@ -129,7 +129,7 @@ struct VisitRow: View {
                 .font(.callout).foregroundStyle(.secondary).lineLimit(1)
             HStack(spacing: 3) {
                 ForEach(visit.speciesIDs.prefix(7), id: \.self) { id in
-                    SpeciesThumbnail(url: speciesStore.byID[id]?.photoURL(.small), size: 26)
+                    SpeciesThumbnail(url: speciesStore.byID[id]?.photoURL(.small), size: 26).photoPreview(speciesStore.byID[id])
                 }
                 if visit.sightings.count > 7 {
                     Text("+\(visit.sightings.count - 7)").font(.caption).foregroundStyle(.secondary)
