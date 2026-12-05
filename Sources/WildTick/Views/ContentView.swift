@@ -8,6 +8,7 @@ enum Screen: String, CaseIterable, Identifiable {
     case lists = "Checklists"
     case tree = "Tree"
     case progress = "Progress"
+    case journal = "Journal"
 
     var id: String { rawValue }
     var symbol: String {
@@ -18,9 +19,10 @@ enum Screen: String, CaseIterable, Identifiable {
         case .lists: "checklist"
         case .tree: "arrow.triangle.branch"
         case .progress: "chart.bar"
+        case .journal: "book"
         }
     }
-    /// ⌘1 … ⌘6
+    /// ⌘1 … ⌘7
     var shortcut: KeyEquivalent {
         switch self {
         case .species: "1"
@@ -29,6 +31,7 @@ enum Screen: String, CaseIterable, Identifiable {
         case .lists: "4"
         case .tree: "5"
         case .progress: "6"
+        case .journal: "7"
         }
     }
 }
@@ -76,6 +79,7 @@ struct ContentView: View {
             case .lists: ChecklistsScreen()
             case .tree: TreeScreen()
             case .progress: ProgressScreen()
+            case .journal: JournalScreen()
             }
         case .loading(let done, let total):
             DownloadingView(done: done, total: total)
@@ -101,7 +105,7 @@ struct ContentView: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .frame(width: 560)
+        .frame(width: 640)
         .disabled(speciesStore.state != .loaded)
     }
 

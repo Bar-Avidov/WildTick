@@ -39,7 +39,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Models/HigherTaxon.swift` | Orders, families and bigger branches: English names + tree shape |
 | `Models/ConservationStatus.swift` | IUCN categories (NT, VU, EN, CR…), colours, the small status badge |
 | `Models/Checklist.swift` | Themed checklists (Big Five, Bears, Deer…): by family, or hand-picked "any of" slots |
-| `Models/Sighting.swift` | What a sighting is |
+| `Models/Sighting.swift` | What a sighting is; `Visit` = sightings grouped by day + place |
 | `Services/INaturalistClient.swift` | Talks to iNaturalist (1 request/sec, identifies itself) |
 | `Services/SpeciesStore.swift` | Downloads + caches species and taxonomy, English names, search, builds the tree |
 | `Services/SightingStore.swift` | Your sightings: add, delete, save |
@@ -50,18 +50,20 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Services/ExploreStore.swift` | Explore: place search (iNaturalist + Apple Maps), species recorded in a place/radius, individual observations |
 | `Services/Places.swift` | Place-name search and "what country is this point?" |
 | `Services/Storage.swift` | Reading/writing the JSON files |
-| `Views/ContentView.swift` | Window layout: toolbar switch (⌘1–6: Species · Map · Explore · Checklists · Tree · Progress) + current screen; first-run download screen |
+| `Views/ContentView.swift` | Window layout: toolbar switch (⌘1–7: Species · Map · Explore · Checklists · Tree · Progress · Journal), "+" Log Sightings (⇧⌘N) + current screen; first-run download screen |
 | `Views/TreeScreen.swift` | Cladogram of the orders; green = branches you've seen; click to browse |
 | `Views/ExploreScreen.swift` | "What could I see here?": park search, species most-observed first, park overview map; click a species → `ParkSightingsSection` (its sightings there) + "Open species page" button |
 | `Views/ChecklistsScreen.swift` | Checklist cards with progress; open one to tick through it |
 | `Models/Rarity.swift` | Rarity 1–5 (Common → Very rare): formula + the ◆◆◆◇◇ badge |
 | Log a whole visit at once (toolbar "+" ⇧⌘N, Explore "I was here", species page, map pin) | A safari day = 20 species at one place and date; ticking from what's recorded there beats typing 20 names. Saved as separate sightings, so everything else (lists, map, progress) just works |
+| Visits aren't stored — they're worked out from sightings (same day + same place name) | Nothing can get out of step; editing a visit just updates its sightings together (one save) |
 | `Views/AboutSection.swift` | "About": the Wikipedia paragraph on the species page, with More/Less |
 | `Views/LookAlikesSection.swift` | "Often confused with" cards on the species page |
 | `Views/BrowseView.swift` | Species list with search, seen/not-seen and order filters |
 | `Views/SpeciesDetailView.swift` | One species: names/info left, photo top right; About (Wikipedia); range map; look-alikes; your sightings |
 | `Views/RangeMapView.swift` | "Where it lives": mini map with iNaturalist grid overlay (cached on disk) + your pins, continent chips |
 | `Views/FitAboveDock.swift` | `.fitAboveDock(...)`: pop-up sheets size themselves to end above the Dock — use it for every sheet |
+| `Views/JournalScreen.swift` | Journal (⌘7): visits (day + place) newest first, grouped by year, searchable; a visit's map, notes and species; edit / add species / delete |
 | `Views/LogSightingSheet.swift` | The sighting form: one date + place, many species — "Add a species by name" box (Return adds the top result), "Your list", then "Recorded here" (iNaturalist) to tick; ⌘Return saves one sighting per species |
 | `Views/MapScreen.swift` | World map of photo pins, Drop Pin mode, place search, satellite |
 | `Views/ProgressScreen.swift` | Scoreboard: total, by order, countries, recent |
@@ -120,6 +122,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 - [x] Wikipedia summary ("About") on each species page
 - [x] Rarity 1–5 on species pages, lists and Explore; "Rarest first" sort
 - [x] Log many species at once (same place and date), ticking from species recorded there
+- [x] Journal: all visits (date + place), edit date/place/notes/species, add species, delete
 - [x] Conservation status badges + "Threatened" filter
 - [x] Look-alike species on each species page
 - [x] Themed checklists (13 lists)

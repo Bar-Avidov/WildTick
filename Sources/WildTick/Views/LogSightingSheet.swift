@@ -8,7 +8,7 @@ import MapKit
 /// all with the same date, place and notes.
 ///
 /// Opens with a species already chosen (species page), a location (big map),
-/// or a park (Explore → "Log a visit here").
+/// a park (Explore → "I was here"), or an existing visit to edit (Journal).
 struct LogSightingSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(SpeciesStore.self) private var speciesStore
@@ -32,8 +32,29 @@ struct LogSightingSheet: View {
     @State private var park: ExploreTarget?
     @State private var showAllSuggestions = false
     @FocusState private var searchFocused: Bool
+    /// Set when editing a visit from the Journal: its sightings are updated, not duplicated.
+    private var editing: Visit?
+    /// Called after saving with the visit's id, so the Journal can keep it selected.
+    private var onSave: ((String) -> Void)?
 
-    init(species: Species? = nil, coordinate: CLLocationCoordinate2D? = nil, park: ExploreTarget? = nil) {
+    /// Edit a visit: date, place, notes and which species — all at once.
+    init(editing visit: Visit, species: [Species], onSave: ((String) -> Void)? = nil) {
+        self.init()
+        editing = visit
+        self.onSave = onSave
+        _chosen = State(initialValue: species)
+        _date = State(initialValue: visit.date)
+        _coordinate = State(initialValue: visit.coordinate)
+        _placeName = State(initialValue: visit.placeName)
+        _country = State(initialValue: visit.country)
+        _notes = State(initialValue: visit.notes)
+        _camera = State(initialValue: .region(MKCoordinateRegion(center: visit.coordinate,
+                                                                 span: .init(latitudeDelta: 1.5, longitudeDelta: 1.5))))
+    }
+
+    init(species: Species? = nil, coordinate: CLLocationCoordinate2D? = nil, park: ExploreTarget? = nil,
+         onSave: ((String) -> Void)? = nil) {
+        self.onSave = onSave
         _chosen = State(initialValue: species.map { [$0] } ?? [])
         _park = State(initialValue: park)
         let start = coordinate ?? park?.region.center
@@ -54,7 +75,7 @@ struct LogSightingSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(chosen.count > 1 ? "Log \(chosen.count) sightings" : "Log a sighting")
+            Text(editing != nil ? "Edit visit" : chosen.count > 1 ? "Log \(chosen.count) sightings" : "Log a sighting")
                 .font(.title2.bold()).padding(.top, 16)
 
             Form {
@@ -81,7 +102,7 @@ struct LogSightingSheet: View {
                     Text(coordinate == nil ? "Set a location on the map" : "Tick at least one species")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Button(chosen.count > 1 ? "Save \(chosen.count) Sightings" : "Save Sighting", action: save)
+                Button(editing != nil ? "Save Changes" : chosen.count > 1 ? "Save \(chosen.count) Sightings" : "Save Sighting", action: save)
                     .keyboardShortcut(.return, modifiers: .command)   // plain Return adds a species
                     .buttonStyle(.borderedProminent)
                     .help("Save (⌘Return)")
@@ -355,10 +376,29 @@ struct LogSightingSheet: View {
             ? String(format: "%.4f, %.4f", coordinate.latitude, coordinate.longitude)
             : placeName
         let note = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        for species in chosen {
-            sightingStore.add(Sighting(speciesID: species.id, date: date,
-                                       latitude: coordinate.latitude, longitude: coordinate.longitude,
-                                       placeName: place, country: country, notes: note))
+        func fresh(_ species: Species) -> Sighting {
+            Sighting(speciesID: species.id, date: date,
+                     latitude: coordinate.latitude, longitude: coordinate.longitude,
+                     placeName: place, country: country, notes: note)
+        }
+        if let editing {
+            // Kept species: same sighting, new date/place/notes. Untouched: deleted. New: added.
+            let keep = Set(chosen.map(\.id))
+            var updated: [Sighting] = [], deleted: Set<UUID> = []
+            for var s in editing.sightings {
+                guard keep.contains(s.speciesID) else { deleted.insert(s.id); continue }
+                s.date = date; s.latitude = coordinate.latitude; s.longitude = coordinate.longitude
+                s.placeName = place; s.country = country; s.notes = note
+                updated.append(s)
+            }
+            let had = Set(editing.speciesIDs)
+            let added = chosen.filter { !had.contains($0.id) }.map(fresh)
+            sightingStore.apply(adding: added, updating: updated, deleting: deleted)
+            if let any = updated.first ?? added.first { onSave?(Visit.key(for: any)) }
+        } else {
+            let new = chosen.map(fresh)
+            sightingStore.apply(adding: new, updating: [], deleting: [])
+            if let any = new.first { onSave?(Visit.key(for: any)) }
         }
         dismiss()
     }

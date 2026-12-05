@@ -29,6 +29,23 @@ final class SightingStore {
         sightings.filter { $0.speciesID == speciesID }.sorted { $0.date > $1.date }
     }
 
+    /// Your sightings grouped by day + place, newest first.
+    var visits: [Visit] {
+        Dictionary(grouping: sightings, by: Visit.key(for:))
+            .map { Visit(id: $0.key, sightings: $0.value.sorted { $0.speciesID < $1.speciesID }) }
+            .sorted { $0.date != $1.date ? $0.date > $1.date : $0.placeName < $1.placeName }
+    }
+
+    /// Several changes in one go (one save): used when a whole visit is edited.
+    func apply(adding added: [Sighting], updating updated: [Sighting], deleting deleted: Set<UUID>) {
+        sightings.removeAll { deleted.contains($0.id) }
+        for u in updated {
+            if let i = sightings.firstIndex(where: { $0.id == u.id }) { sightings[i] = u }
+        }
+        sightings += added
+        save()
+    }
+
     func add(_ sighting: Sighting) {
         sightings.append(sighting)
         save()

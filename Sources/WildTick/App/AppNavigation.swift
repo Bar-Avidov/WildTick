@@ -17,6 +17,8 @@ final class AppNavigation {
     /// True when the species page was opened from Explore: shows "‹ Back to <park>"
     /// and that park's sightings on the species page.
     var cameFromExplore = false
+    /// The visit selected on the Journal screen (kept while you look at other screens).
+    var journalSelectedID: String?
 
     /// Jump to a species page from anywhere in the app.
     func show(species id: Int) {
