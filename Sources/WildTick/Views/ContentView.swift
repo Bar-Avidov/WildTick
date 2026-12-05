@@ -40,6 +40,7 @@ struct ContentView: View {
     @Environment(SpeciesStore.self) private var speciesStore
     @Environment(SightingStore.self) private var sightingStore
     @Environment(AppNavigation.self) private var nav
+    @State private var showingLogSheet = false
 
     var body: some View {
         NavigationStack {
@@ -47,6 +48,19 @@ struct ContentView: View {
                 .toolbar {
                     ToolbarItem(placement: .navigation) { seenCounter }
                     ToolbarItem(placement: .principal) { screenSwitcher }
+                    ToolbarItem(placement: .primaryAction) {
+                        // Log a day out: one place + date, tick every species seen.
+                        Button { showingLogSheet = true } label: {
+                            Label("Log Sightings", systemImage: "plus")
+                        }
+                        .keyboardShortcut("n", modifiers: [.command, .shift])
+                        .help("Log sightings — one place and date, many species (⇧⌘N)")
+                        .disabled(speciesStore.species.isEmpty)
+                    }
+                }
+                .sheet(isPresented: $showingLogSheet) {
+                    // From Explore: start at the park being explored.
+                    LogSightingSheet(park: nav.screen == .explore ? nav.exploreTarget : nil)
                 }
         }
         .background(shortcutButtons)

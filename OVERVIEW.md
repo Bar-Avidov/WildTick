@@ -55,12 +55,13 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Views/ExploreScreen.swift` | "What could I see here?": park search, species most-observed first, park overview map; click a species → `ParkSightingsSection` (its sightings there) + "Open species page" button |
 | `Views/ChecklistsScreen.swift` | Checklist cards with progress; open one to tick through it |
 | `Models/Rarity.swift` | Rarity 1–5 (Common → Very rare): formula + the ◆◆◆◇◇ badge |
+| Log a whole visit at once (toolbar "+" ⇧⌘N, Explore "I was here", species page, map pin) | A safari day = 20 species at one place and date; ticking from what's recorded there beats typing 20 names. Saved as separate sightings, so everything else (lists, map, progress) just works |
 | `Views/AboutSection.swift` | "About": the Wikipedia paragraph on the species page, with More/Less |
 | `Views/LookAlikesSection.swift` | "Often confused with" cards on the species page |
 | `Views/BrowseView.swift` | Species list with search, seen/not-seen and order filters |
 | `Views/SpeciesDetailView.swift` | One species: names/info left, photo top right; About (Wikipedia); range map; look-alikes; your sightings |
 | `Views/RangeMapView.swift` | "Where it lives": mini map with iNaturalist grid overlay (cached on disk) + your pins, continent chips |
-| `Views/LogSightingSheet.swift` | The sighting form (species, date, map location, notes) |
+| `Views/LogSightingSheet.swift` | The sighting form: one date + place, many species — tick from "recorded here" (iNaturalist) or add by name; one sighting saved per species |
 | `Views/MapScreen.swift` | World map of photo pins, Drop Pin mode, place search, satellite |
 | `Views/ProgressScreen.swift` | Scoreboard: total, by order, countries, recent |
 | `scripts/build-app.sh` | Builds `build/WildTick.app` (with the icon) and installs it in /Applications (`--no-install` to skip) |
@@ -117,6 +118,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 - [x] Better range map: smarter zoom + "Known range" layer
 - [x] Wikipedia summary ("About") on each species page
 - [x] Rarity 1–5 on species pages, lists and Explore; "Rarest first" sort
+- [x] Log many species at once (same place and date), ticking from species recorded there
 - [x] Conservation status badges + "Threatened" filter
 - [x] Look-alike species on each species page
 - [x] Themed checklists (13 lists)

@@ -1,14 +1,23 @@
 import SwiftUI
 import MapKit
 
-/// The "I saw it!" form. Can open with the species already chosen
-/// (from a species page) or with the location already chosen (from the big map).
+/// The "I saw it!" form — for one species or a whole day out.
+/// Pick the date and place once, then tick every species you saw there:
+/// iNaturalist's list of species recorded around that spot is shown to tick from,
+/// and you can add any other species by name. Saving makes one sighting per species,
+/// all with the same date, place and notes.
+///
+/// Opens with a species already chosen (species page), a location (big map),
+/// or a park (Explore → "Log a visit here").
 struct LogSightingSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(SpeciesStore.self) private var speciesStore
     @Environment(SightingStore.self) private var sightingStore
+    @Environment(ExploreStore.self) private var exploreStore
+    @Environment(RarityStore.self) private var rarityStore
 
-    @State private var species: Species?
+    /// Species ticked so far, in the order they were added.
+    @State private var chosen: [Species]
     @State private var speciesQuery = ""
     @State private var date = Date()
     @State private var coordinate: CLLocationCoordinate2D?
@@ -18,28 +27,45 @@ struct LogSightingSheet: View {
     @State private var placeQuery = ""
     @State private var placeResults: [Places.Result] = []
     @State private var camera: MapCameraPosition
+    /// Where the "recorded here" suggestions come from: the park itself (from Explore),
+    /// or a 15 km circle around the pin.
+    @State private var park: ExploreTarget?
+    @State private var showAllSuggestions = false
 
-    init(species: Species? = nil, coordinate: CLLocationCoordinate2D? = nil) {
-        _species = State(initialValue: species)
-        _coordinate = State(initialValue: coordinate)
-        _camera = State(initialValue: coordinate.map {
-            .region(MKCoordinateRegion(center: $0, span: .init(latitudeDelta: 3, longitudeDelta: 3)))
-        } ?? .automatic)
+    init(species: Species? = nil, coordinate: CLLocationCoordinate2D? = nil, park: ExploreTarget? = nil) {
+        _chosen = State(initialValue: species.map { [$0] } ?? [])
+        _park = State(initialValue: park)
+        let start = coordinate ?? park?.region.center
+        _coordinate = State(initialValue: start)
+        if case .place(let p) = park { _placeName = State(initialValue: p.name) }
+        _camera = State(initialValue: park.map { .region($0.region) }
+            ?? start.map { .region(MKCoordinateRegion(center: $0, span: .init(latitudeDelta: 3, longitudeDelta: 3))) }
+            ?? .automatic)
+    }
+
+    private var suggestionTarget: ExploreTarget? {
+        if let park { return park }
+        guard let c = coordinate else { return nil }
+        // Rounded so small pin moves reuse the same list.
+        let lat = (c.latitude * 20).rounded() / 20, lng = (c.longitude * 20).rounded() / 20
+        return .point(latitude: lat, longitude: lng, radiusKm: 15, name: placeName)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Log a sighting").font(.title2.bold()).padding(.top, 16)
+            Text(chosen.count > 1 ? "Log \(chosen.count) sightings" : "Log a sighting")
+                .font(.title2.bold()).padding(.top, 16)
 
             Form {
-                speciesSection
                 Section("When") {
                     DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                 }
                 whereSection
-                Section("Notes") {
+                chosenSection
+                suggestionsSection
+                Section("Notes (saved with every species)") {
                     TextEditor(text: $notes)
-                        .frame(minHeight: 60)
+                        .frame(minHeight: 50)
                         .font(.body)
                 }
             }
@@ -49,53 +75,26 @@ struct LogSightingSheet: View {
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Spacer()
-                if species == nil || coordinate == nil {
-                    Text(species == nil ? "Choose a species" : "Set a location on the map")
+                if chosen.isEmpty || coordinate == nil {
+                    Text(coordinate == nil ? "Set a location on the map" : "Tick at least one species")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Button("Save Sighting", action: save)
+                Button(chosen.count > 1 ? "Save \(chosen.count) Sightings" : "Save Sighting", action: save)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(species == nil || coordinate == nil)
+                    .disabled(chosen.isEmpty || coordinate == nil)
             }
             .padding(16)
         }
-        .frame(width: 580, height: 780)
+        .frame(width: 640, height: 860)
         .onAppear {
-            // Opened from the big map with a location already: name it.
-            if let coordinate, placeName.isEmpty { describe(coordinate) }
+            // Opened with a location but no park: name the spot.
+            if let coordinate, park == nil, placeName.isEmpty { describe(coordinate) }
+            if let coordinate, park != nil { describe(coordinate, keepName: true) }   // just the country
         }
-    }
-
-    // MARK: - Species
-
-    @ViewBuilder private var speciesSection: some View {
-        Section("Species") {
-            if let species {
-                HStack(spacing: 10) {
-                    SpeciesThumbnail(url: species.photoURL(.small), size: 44)
-                    VStack(alignment: .leading) {
-                        Text(species.displayName).fontWeight(.semibold)
-                        Text(species.scientificName).font(.caption).italic().foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button("Change") { self.species = nil }
-                }
-            } else {
-                TextField("Search by common or scientific name", text: $speciesQuery)
-                ForEach(speciesStore.search(speciesQuery, limit: 8)) { s in
-                    Button {
-                        species = s
-                    } label: {
-                        HStack {
-                            SpeciesThumbnail(url: s.photoURL(.small), size: 28)
-                            Text(s.displayName)
-                            Text(s.scientificName).italic().foregroundStyle(.secondary)
-                            Spacer()
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
+        .task(id: suggestionTarget?.key) {   // key ignores the place name, so typing it doesn't reload
+            if let target = suggestionTarget {
+                showAllSuggestions = false
+                await exploreStore.loadSpecies(in: target, groupID: speciesStore.group.id)
             }
         }
     }
@@ -104,32 +103,41 @@ struct LogSightingSheet: View {
 
     @ViewBuilder private var whereSection: some View {
         Section("Where") {
-            HStack {
-                TextField("Search a place, e.g. Masai Mara", text: $placeQuery)
-                    .onSubmit(searchPlaces)
-                Button("Search", action: searchPlaces)
-            }
-            ForEach(placeResults.prefix(5)) { r in
-                Button {
-                    placeResults = []
-                    setLocation(r.coordinate, name: [r.name, r.subtitle].filter { !$0.isEmpty }.joined(separator: ", "))
-                    camera = .region(MKCoordinateRegion(center: r.coordinate,
-                                                        span: .init(latitudeDelta: 1.5, longitudeDelta: 1.5)))
-                } label: {
-                    VStack(alignment: .leading) {
-                        Text(r.name)
-                        Text(r.subtitle).font(.caption).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+            if let park {
+                HStack {
+                    Label(park.title, systemImage: "mappin.and.ellipse").fontWeight(.medium)
+                    Spacer()
+                    Button("Change") { self.park = nil }
+                        .help("Pick another place or pin")
                 }
-                .buttonStyle(.plain)
+            } else {
+                HStack {
+                    TextField("Search a place, e.g. Masai Mara", text: $placeQuery)
+                        .onSubmit(searchPlaces)
+                    Button("Search", action: searchPlaces)
+                }
+                ForEach(placeResults.prefix(5)) { r in
+                    Button {
+                        placeResults = []
+                        setLocation(r.coordinate, name: [r.name, r.subtitle].filter { !$0.isEmpty }.joined(separator: ", "))
+                        camera = .region(MKCoordinateRegion(center: r.coordinate,
+                                                            span: .init(latitudeDelta: 1.5, longitudeDelta: 1.5)))
+                    } label: {
+                        VStack(alignment: .leading) {
+                            Text(r.name)
+                            Text(r.subtitle).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
             }
 
             MapReader { proxy in
                 Map(position: $camera) {
                     if let coordinate {
-                        Marker(species?.displayName ?? "Sighting", systemImage: "pawprint.fill",
+                        Marker(chosen.count == 1 ? chosen[0].displayName : "Sightings", systemImage: "pawprint.fill",
                                coordinate: coordinate)
                             .tint(.red)
                     }
@@ -139,17 +147,130 @@ struct LogSightingSheet: View {
                     if let c = proxy.convert(point, from: .local) { setLocation(c, name: nil) }
                 }
             }
-            .frame(height: 230)
+            .frame(height: 200)
             .clipShape(RoundedRectangle(cornerRadius: 8))
 
-            Text("Click the map to place the pin exactly where you saw it.")
+            Text("Click the map to place the pin exactly where you saw them.")
                 .font(.caption).foregroundStyle(.secondary)
 
             TextField("Place name", text: $placeName)
         }
     }
 
+    // MARK: - Species you saw
+
+    @ViewBuilder private var chosenSection: some View {
+        Section(chosen.isEmpty ? "Species you saw" : "Species you saw (\(chosen.count))") {
+            ForEach(chosen) { s in
+                HStack(spacing: 10) {
+                    SpeciesThumbnail(url: s.photoURL(.small), size: 32)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(s.displayName).fontWeight(.semibold)
+                        Text(s.scientificName).font(.caption).italic().foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button { toggle(s) } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Remove")
+                }
+            }
+            TextField(chosen.isEmpty ? "Search by common or scientific name" : "Add another species by name",
+                      text: $speciesQuery)
+            if !speciesQuery.isEmpty {
+                ForEach(speciesStore.search(speciesQuery, limit: 8)) { s in
+                    Button {
+                        if !isChosen(s) { chosen.append(s) }
+                        speciesQuery = ""
+                    } label: {
+                        HStack {
+                            SpeciesThumbnail(url: s.photoURL(.small), size: 28)
+                            Text(s.displayName)
+                            Text(s.scientificName).italic().foregroundStyle(.secondary)
+                            Spacer()
+                            if isChosen(s) { Image(systemName: "checkmark").foregroundStyle(.green) }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    // MARK: - Recorded here (tick to add)
+
+    @ViewBuilder private var suggestionsSection: some View {
+        let title = park.map { "Recorded in \($0.title)" } ?? "Recorded within 15 km on iNaturalist"
+        Section {
+            if let target = suggestionTarget {
+                let key = target.key
+                let seen = sightingStore.seenSpeciesIDs
+                let all = (exploreStore.speciesCounts[key] ?? [])
+                    .compactMap { c in speciesStore.byID[c.taxonID].map { (species: $0, count: c.count) } }
+                let shown = showAllSuggestions ? all : Array(all.prefix(30))
+
+                if exploreStore.loading.contains(key) {
+                    HStack { ProgressView().controlSize(.small); Text("Asking iNaturalist…").foregroundStyle(.secondary) }
+                } else if let error = exploreStore.errors[key] {
+                    Text(error).foregroundStyle(.secondary)
+                } else if all.isEmpty {
+                    Text("No mammals recorded here on iNaturalist — add species by name above.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(shown, id: \.species.id) { item in
+                        suggestionRow(item.species, count: item.count, everSeen: seen.contains(item.species.id))
+                    }
+                    if all.count > shown.count {
+                        Button("Show all \(all.count) species") { showAllSuggestions = true }
+                            .buttonStyle(.link)
+                    }
+                }
+            } else {
+                Text("Set the location first — then every mammal recorded there appears here to tick.")
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text(title)
+        } footer: {
+            Text("Most observed first. Tick everything you saw that day.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func suggestionRow(_ s: Species, count: Int, everSeen: Bool) -> some View {
+        Button { toggle(s) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: isChosen(s) ? "checkmark.square.fill" : "square")
+                    .font(.title3)
+                    .foregroundStyle(isChosen(s) ? Color.green : .secondary)
+                SpeciesThumbnail(url: s.photoURL(.small), size: 30)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 5) {
+                        Text(s.displayName).fontWeight(isChosen(s) ? .semibold : .regular)
+                        if let rarity = rarityStore.rarity(of: s) { RarityBadge(rarity: rarity) }
+                    }
+                    Text(s.scientificName).font(.caption).italic().foregroundStyle(.secondary)
+                }
+                Spacer()
+                if !everSeen {
+                    Image(systemName: "sparkle").foregroundStyle(.orange).help("New for you")
+                }
+                Text("\(count.formatted()) obs").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
     // MARK: - Actions
+
+    private func isChosen(_ s: Species) -> Bool { chosen.contains { $0.id == s.id } }
+
+    private func toggle(_ s: Species) {
+        if let i = chosen.firstIndex(where: { $0.id == s.id }) { chosen.remove(at: i) } else { chosen.append(s) }
+    }
 
     private func searchPlaces() {
         let q = placeQuery
@@ -158,9 +279,11 @@ struct LogSightingSheet: View {
     }
 
     private func setLocation(_ c: CLLocationCoordinate2D, name: String?) {
+        // A pin outside the park's box means a new place: suggestions switch to the pin.
+        if let park, !park.region.contains(c) { self.park = nil }
         coordinate = c
         if let name { placeName = name }
-        describe(c, keepName: name != nil)
+        describe(c, keepName: name != nil || park != nil)
     }
 
     /// Ask Apple Maps what's at this point (fills place name + country).
@@ -173,18 +296,23 @@ struct LogSightingSheet: View {
     }
 
     private func save() {
-        guard let species, let coordinate else { return }
-        sightingStore.add(Sighting(
-            speciesID: species.id,
-            date: date,
-            latitude: coordinate.latitude,
-            longitude: coordinate.longitude,
-            placeName: placeName.isEmpty
-                ? String(format: "%.4f, %.4f", coordinate.latitude, coordinate.longitude)
-                : placeName,
-            country: country,
-            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        ))
+        guard let coordinate, !chosen.isEmpty else { return }
+        let place = placeName.isEmpty
+            ? String(format: "%.4f, %.4f", coordinate.latitude, coordinate.longitude)
+            : placeName
+        let note = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        for species in chosen {
+            sightingStore.add(Sighting(speciesID: species.id, date: date,
+                                       latitude: coordinate.latitude, longitude: coordinate.longitude,
+                                       placeName: place, country: country, notes: note))
+        }
         dismiss()
+    }
+}
+
+private extension MKCoordinateRegion {
+    func contains(_ c: CLLocationCoordinate2D) -> Bool {
+        abs(c.latitude - center.latitude) <= span.latitudeDelta / 2
+            && abs(c.longitude - center.longitude) <= span.longitudeDelta / 2
     }
 }

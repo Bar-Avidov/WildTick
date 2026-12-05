@@ -11,6 +11,7 @@ struct ExploreScreen: View {
     @Environment(AppNavigation.self) private var nav
 
     @State private var query = ""
+    @State private var loggingVisit = false
     /// Remembered between visits, so coming back from a species page looks the same.
     @AppStorage("exploreNewOnly") private var newOnly = false
 
@@ -148,7 +149,15 @@ struct ExploreScreen: View {
 
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(target.title).font(.title3.bold()).lineLimit(2)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(target.title).font(.title3.bold()).lineLimit(2)
+                    Spacer()
+                    Button { loggingVisit = true } label: {
+                        Label("I was here", systemImage: "plus.circle.fill")
+                    }
+                    .help("Log a visit: tick every species you saw here, with one date")
+                    .sheet(isPresented: $loggingVisit) { LogSightingSheet(park: target) }
+                }
                 if exploreStore.speciesCounts[key] != nil {
                     Text("\(all.count) \(speciesStore.group.name.lowercased()) recorded · you've seen \(seenHere) · **\(all.count - seenHere) new for you**")
                         .font(.callout).foregroundStyle(.secondary)
