@@ -48,7 +48,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Services/RarityStore.swift` | Wild sightings per species (one ~10-request download, refreshed every 60 days), saved to rarity-40151.json |
 | `Services/WikiStore.swift` | Wikipedia opening paragraph per species (comes with iNaturalist's species data), saved to wikipedia.json |
 | `Services/ExploreStore.swift` | Explore: place search (iNaturalist + Apple Maps), species recorded in a place/radius, individual observations |
-| `Services/Places.swift` | Place-name search and "what country is this point?" |
+| `Services/Places.swift` | Apple Maps: place search; `describeSpot` = pin → park (nature areas only), spot label ("950 m from Grey Refuge Trailhead"), country |
 | `Services/Storage.swift` | Reading/writing the JSON files |
 | `Views/ContentView.swift` | Window layout: toolbar switch (⌘1–7: Species · Map · Explore · Checklists · Tree · Progress · Journal), "+" Log Sightings (⇧⌘N) + current screen; first-run download screen |
 | `Views/TreeScreen.swift` | Cladogram of the orders; green = branches you've seen; click to browse |
