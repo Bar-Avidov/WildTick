@@ -1,5 +1,6 @@
 import Foundation
 import MapKit
+import AppKit
 import Observation
 
 /// Rough continents, worked out from a latitude/longitude.
@@ -64,11 +65,15 @@ struct SpeciesRange: Codable {
             .sorted { $0.share > $1.share }
     }
 
-    /// A map region around the cells that hold most observations
-    /// (cells with under 1% of sightings are ignored, so one stray record doesn't zoom out to the world).
+    /// A map region around where the species really lives.
+    /// A cell counts if it holds at least 0.2% of all sightings (and at least 3), so one stray
+    /// record doesn't zoom out to the world — but a big, less-photographed part of the range
+    /// (e.g. the Grey Wolf in Asia) still does. Very widespread species get the whole world.
     var fitRegion: MKCoordinateRegion? {
         guard total > 0 else { return nil }
-        let main = cells.filter { Double($0.count) / Double(total) >= 0.01 }
+        let threshold = max(3, Double(total) * 0.002)
+        var main = cells.filter { Double($0.count) >= threshold }
+        if main.isEmpty { main = cells }   // only a few scattered records: show them all
         guard let first = main.first else { return nil }
         var minLat = first.lat, maxLat = first.lat, minLng = first.lng, maxLng = first.lng
         for c in main {
@@ -76,11 +81,19 @@ struct SpeciesRange: Codable {
             minLng = min(minLng, c.lng); maxLng = max(maxLng, c.lng)
         }
         let pad = 9.0   // each cell is ~11° wide; leave some room around it
-        minLat = max(minLat - pad, -80); maxLat = min(maxLat + pad, 80)
+        minLat = max(minLat - pad, -75); maxLat = min(maxLat + pad, 80)
         minLng = max(minLng - pad, -180); maxLng = min(maxLng + pad, 180)
+        // Spread over most of the globe → just show the world.
+        if maxLng - minLng > 220 { return Self.world(minLat: minLat, maxLat: maxLat) }
         return MKCoordinateRegion(
             center: .init(latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2),
             span: .init(latitudeDelta: maxLat - minLat, longitudeDelta: maxLng - minLng))
+    }
+
+    /// The whole world, keeping the species' north–south extent.
+    static func world(minLat: Double = -55, maxLat: Double = 75) -> MKCoordinateRegion {
+        MKCoordinateRegion(center: .init(latitude: (minLat + maxLat) / 2, longitude: 10),
+                           span: .init(latitudeDelta: max(maxLat - minLat, 60), longitudeDelta: 360))
     }
 }
 
@@ -93,8 +106,45 @@ final class RangeStore {
     private var inFlight: Set<Int> = []
     private let fileName = "ranges.json"
 
+    /// Whether iNaturalist has a "known range" map (drawn by experts, mostly from IUCN) for a species.
+    private(set) var hasKnownRange: [Int: Bool] = [:]
+    private var knownRangeInFlight: Set<Int> = []
+    private let knownRangeFile = "known-ranges.json"
+
     init() {
         ranges = Storage.load([Int: SpeciesRange].self, from: fileName) ?? [:]
+        hasKnownRange = Storage.load([Int: Bool].self, from: knownRangeFile) ?? [:]
+    }
+
+    /// Checks once per species: downloads the whole-world range picture (a few KB)
+    /// and looks for any coloured pixel. Saved to known-ranges.json.
+    func checkKnownRange(_ taxonID: Int) async {
+        guard hasKnownRange[taxonID] == nil, !knownRangeInFlight.contains(taxonID) else { return }
+        knownRangeInFlight.insert(taxonID)
+        defer { knownRangeInFlight.remove(taxonID) }
+        var request = URLRequest(url: URL(string: Self.knownRangeTileTemplate(taxonID)
+            .replacingOccurrences(of: "{z}/{x}/{y}", with: "0/0/0"))!)
+        request.setValue(INaturalistClient.userAgent, forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+        hasKnownRange[taxonID] = Self.hasColour(data)
+        Storage.save(hasKnownRange, to: knownRangeFile)
+    }
+
+    /// True if the PNG has at least one visible pixel (an empty range tile is fully transparent).
+    private static func hasColour(_ png: Data) -> Bool {
+        guard let rep = NSBitmapImageRep(data: png) else { return false }
+        for y in stride(from: 0, to: rep.pixelsHigh, by: 2) {
+            for x in stride(from: 0, to: rep.pixelsWide, by: 2) {
+                if let c = rep.colorAt(x: x, y: y), c.alphaComponent > 0.05 { return true }
+            }
+        }
+        return false
+    }
+
+    /// iNaturalist's "known range" map tiles: pink shapes of where the species is expected to live.
+    nonisolated static func knownRangeTileTemplate(_ taxonID: Int) -> String {
+        "https://tiles.inaturalist.org/v1/taxon_ranges/\(taxonID)/{z}/{x}/{y}.png"
     }
 
     func load(_ taxonID: Int) async {

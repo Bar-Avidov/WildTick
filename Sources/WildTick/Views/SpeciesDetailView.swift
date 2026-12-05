@@ -48,6 +48,9 @@ struct SpeciesDetailView: View {
                     }
                 }
 
+                // Wikipedia's opening paragraph.
+                AboutSection(species: species)
+
                 Divider()
                 // Mini range map (+ your sightings as red pins) and continent chips.
                 RangeSection(species: species, sightings: mine)

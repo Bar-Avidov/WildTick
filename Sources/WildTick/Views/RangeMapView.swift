@@ -7,20 +7,41 @@ struct RangeSection: View {
     let species: Species
     let sightings: [Sighting]
     @Environment(RangeStore.self) private var rangeStore
+    /// Show iNaturalist's "known range" (pink) under the sightings — remembered for every species.
+    @AppStorage("showKnownRange") private var showKnownRange = true
 
     var body: some View {
         let range = rangeStore.ranges[species.id]
+        let hasKnown = rangeStore.hasKnownRange[species.id] == true
 
         VStack(alignment: .leading, spacing: 8) {
-            Text("Where it lives").font(.headline)
+            HStack {
+                Text("Where it lives").font(.headline)
+                Spacer()
+                if hasKnown {
+                    Toggle(isOn: $showKnownRange) {
+                        HStack(spacing: 5) {
+                            RoundedRectangle(cornerRadius: 2).fill(Color.pink.opacity(0.35))
+                                .overlay(RoundedRectangle(cornerRadius: 2).stroke(Color.pink, lineWidth: 1))
+                                .frame(width: 14, height: 10)
+                            Text("Known range")
+                        }
+                    }
+                    .toggleStyle(.checkbox)
+                    .help("Pink: where experts say the species lives (from iNaturalist, mostly IUCN maps). Orange squares: where people actually photographed it.")
+                }
+            }
+            .frame(maxWidth: 560)
 
             // The map only appears once we know where to zoom, so it loads tiles once —
             // straight at the right place — instead of loading the world first and then zooming.
             Group {
                 if let range {
-                    RangeMapView(taxonID: species.id, region: range.fitRegion, sightings: sightings)
+                    RangeMapView(taxonID: species.id, region: range.fitRegion, sightings: sightings,
+                                 showKnownRange: hasKnown && showKnownRange)
                 } else if rangeStore.failed.contains(species.id) {
-                    RangeMapView(taxonID: species.id, region: nil, sightings: sightings)
+                    RangeMapView(taxonID: species.id, region: nil, sightings: sightings,
+                                 showKnownRange: hasKnown && showKnownRange)
                 } else {
                     RoundedRectangle(cornerRadius: 10)
                         .fill(.quaternary)
@@ -36,7 +57,7 @@ struct RangeSection: View {
                         .font(.callout).foregroundStyle(.secondary)
                 } else {
                     continentChips(range)
-                    Text("Based on \(range.total.formatted()) verified wild observations on iNaturalist (zoo animals excluded). Includes introduced populations.\(sightings.isEmpty ? "" : " Red pins are your sightings.")")
+                    Text("Orange squares: \(range.total.formatted()) verified wild observations on iNaturalist (zoo animals excluded, introduced populations included).\(hasKnown && showKnownRange ? " Pink: the known range." : "")\(sightings.isEmpty ? "" : " Red pins are your sightings.")")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } else if rangeStore.failed.contains(species.id) {
@@ -46,7 +67,11 @@ struct RangeSection: View {
                 }
             }
         }
-        .task { await rangeStore.load(species.id) }
+        .task {
+            async let known: Void = rangeStore.checkKnownRange(species.id)
+            await rangeStore.load(species.id)
+            await known
+        }
     }
 
     private func continentChips(_ range: SpeciesRange) -> some View {
@@ -71,6 +96,7 @@ struct RangeMapView: NSViewRepresentable {
     let taxonID: Int
     let region: MKCoordinateRegion?
     let sightings: [Sighting]
+    var showKnownRange = false
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -82,14 +108,23 @@ struct RangeMapView: NSViewRepresentable {
         map.preferredConfiguration = MKStandardMapConfiguration(emphasisStyle: .muted)
         map.showsZoomControls = true
         map.showsCompass = false
-        map.setRegion(region ?? MKCoordinateRegion(center: .init(latitude: 20, longitude: 10),
-                                                   span: .init(latitudeDelta: 140, longitudeDelta: 300)),
-                      animated: false)
+        map.setRegion(region ?? SpeciesRange.world(), animated: false)
         map.addOverlay(INatTileOverlay(template: RangeStore.gridTileTemplate(taxonID), cacheKey: "grid-\(taxonID)"), level: .aboveRoads)
         return map
     }
 
     func updateNSView(_ map: MKMapView, context: Context) {
+        // Known range: pink layer underneath the orange observation squares.
+        let c = context.coordinator
+        if showKnownRange, c.knownRange == nil {
+            let overlay = INatTileOverlay(template: RangeStore.knownRangeTileTemplate(taxonID), cacheKey: "range-\(taxonID)")
+            c.knownRange = overlay   // set first: the renderer checks it
+            map.insertOverlay(overlay, at: 0, level: .aboveRoads)
+        } else if !showKnownRange, let overlay = c.knownRange {
+            map.removeOverlay(overlay)
+            c.knownRange = nil
+        }
+
         // Your sightings as red pins.
         let ids = sightings.map(\.id)
         if ids != context.coordinator.pinnedIDs {
@@ -106,11 +141,12 @@ struct RangeMapView: NSViewRepresentable {
 
     final class Coordinator: NSObject, MKMapViewDelegate {
         var pinnedIDs: [UUID] = []
+        var knownRange: INatTileOverlay?
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let tiles = overlay as? MKTileOverlay {
                 let renderer = MKTileOverlayRenderer(tileOverlay: tiles)
-                renderer.alpha = 0.85
+                renderer.alpha = tiles === knownRange ? 0.6 : 0.85
                 return renderer
             }
             return MKOverlayRenderer(overlay: overlay)
