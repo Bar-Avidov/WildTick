@@ -137,8 +137,7 @@ struct LogSightingSheet: View {
                 }
             } else {
                 HStack {
-                    TextField("Search a place, e.g. Masai Mara", text: $placeQuery)
-                        .onSubmit(searchPlaces)
+                    SearchBox(prompt: "Search a place, e.g. Masai Mara", text: $placeQuery, onSubmit: searchPlaces)
                     Button("Search", action: searchPlaces)
                 }
                 ForEach(placeResults.prefix(5)) { r in
@@ -178,7 +177,7 @@ struct LogSightingSheet: View {
             Text("Click the map to place the pin exactly where you saw them.")
                 .font(.caption).foregroundStyle(.secondary)
 
-            TextField("Place name", text: $placeName)
+            TextField("Place name", text: $placeName, prompt: Text("Name shown in your Journal"))
         }
     }
 
@@ -189,23 +188,9 @@ struct LogSightingSheet: View {
     @ViewBuilder private var addSpeciesSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Type a name, e.g. Leopard or Panthera pardus", text: $speciesQuery)
-                        .textFieldStyle(.plain)
-                        .focused($searchFocused)
-                        .onSubmit { if let first = speciesResults.first { add(first) } }
-                    if !speciesQuery.isEmpty {
-                        Button { speciesQuery = "" } label: {
-                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(8)
-                .background(.background, in: RoundedRectangle(cornerRadius: 7))
-                .overlay(RoundedRectangle(cornerRadius: 7)
-                    .stroke(searchFocused ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: searchFocused ? 2 : 1))
+                SearchBox(prompt: "Type a name, e.g. Leopard or Panthera pardus", text: $speciesQuery,
+                          focus: $searchFocused,
+                          onSubmit: { if let first = speciesResults.first { add(first) } })
 
                 ForEach(speciesResults) { s in
                     Button { add(s) } label: {

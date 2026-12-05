@@ -21,12 +21,7 @@ struct JournalScreen: View {
         HSplitView {
             VStack(spacing: 0) {
                 HStack {
-                    HStack {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField("Search places, countries, species", text: $query).textFieldStyle(.plain)
-                    }
-                    .padding(7)
-                    .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                    SearchBox(prompt: "Search places, countries, species", text: $query)
                     Button { addingVisit = true } label: { Image(systemName: "plus") }
                         .help("New visit")
                 }

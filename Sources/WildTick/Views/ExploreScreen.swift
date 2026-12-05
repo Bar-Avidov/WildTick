@@ -61,20 +61,8 @@ struct ExploreScreen: View {
     }
 
     private var searchBar: some View {
-        HStack {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-            TextField("Search a national park, reserve or place", text: $query)
-                .textFieldStyle(.plain)
-                .onSubmit(search)
-            if !query.isEmpty {
-                Button { query = ""; exploreStore.clearPlaceResults() } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(8)
-        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+        SearchBox(prompt: "Search a national park, reserve or place", text: $query, onSubmit: search)
+            .onChange(of: query) { if query.isEmpty { exploreStore.clearPlaceResults() } }
     }
 
     /// Two kinds of results:
