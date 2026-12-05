@@ -35,22 +35,22 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 |---|---|
 | `App/WildTickApp.swift` | Start of the app; creates the stores, opens the window |
 | `App/AppNavigation.swift` | Which screen is showing + the order filter (shared so Tree can open Species) |
-| `Models/Species.swift` | What a species is; photo sizes; `SpeciesGroup` (Mammals now, Birds later) |
+| `Models/Species.swift` | What a species is; photo sizes; `SpeciesGroup` (Mammals, Birds, Reptiles); each species knows its group |
 | `Models/HigherTaxon.swift` | Orders, families and bigger branches: English names + tree shape |
 | `Models/ConservationStatus.swift` | IUCN categories (NT, VU, EN, CR…), colours, the small status badge |
 | `Models/Checklist.swift` | Themed checklists (Big Five, Bears, Deer…): by family, or hand-picked "any of" slots |
 | `Models/Sighting.swift` | A sighting: exact pin + spot label + park/area; `Visit` = one day in one area; `Stay` = consecutive days in one area |
 | `Services/INaturalistClient.swift` | Talks to iNaturalist (1 request/sec, identifies itself) |
-| `Services/SpeciesStore.swift` | Downloads + caches species and taxonomy, English names, search, builds the tree |
+| `Services/SpeciesStore.swift` | Species + taxonomy for every group (each downloaded the first time it's opened, ~2.5 min for birds/reptiles), the current group, English names, search (current or all groups), the tree |
 | `Services/SightingStore.swift` | Your sightings: add, delete, save |
 | `Services/RangeStore.swift` | Where a species lives: iNaturalist observation grid → continents (%) and map zoom, saved to ranges.json; whether a "known range" map exists (known-ranges.json) |
 | `Services/SimilarStore.swift` | Look-alike species ("often confused with"), saved to similar.json |
-| `Services/RarityStore.swift` | Wild sightings per species (one ~10-request download, refreshed every 60 days), saved to rarity-40151.json |
+| `Services/RarityStore.swift` | Wild sightings per species, per group (10–25 requests each, refreshed every 60 days), saved to rarity-<group>.json |
 | `Services/WikiStore.swift` | Wikipedia opening paragraph per species (comes with iNaturalist's species data), saved to wikipedia.json |
 | `Services/ExploreStore.swift` | Explore: place search (iNaturalist + Apple Maps), species recorded in a place/radius, individual observations |
 | `Services/Places.swift` | Apple Maps: place search; `describeSpot` = pin → park (nature areas only), spot label ("950 m from Grey Refuge Trailhead"), country |
 | `Services/Storage.swift` | Reading/writing the JSON files |
-| `Views/ContentView.swift` | Window layout: toolbar switch (⌘1–7: Species · Map · Explore · Checklists · Tree · Progress · Journal), "+" Log Sightings (⇧⌘N) + current screen; first-run download screen |
+| `Views/ContentView.swift` | Window layout: group switch 🐾/🐦/🦎 (⌥⌘1–3) + seen count, screen switch (⌘1–7: Species · Map · Explore · Checklists · Tree · Progress · Journal), "+" Log Sightings (⇧⌘N) + current screen; first-run download screen |
 | `Views/TreeScreen.swift` | Cladogram of the orders; green = branches you've seen; click to browse |
 | `Views/ExploreScreen.swift` | "What could I see here?": park search, species most-observed first, park overview map; click a species → `ParkSightingsSection` (its sightings there) + "Open species page" button |
 | `Views/ChecklistsScreen.swift` | Checklist cards with progress; open one to tick through it |
@@ -59,6 +59,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | Visits aren't stored — they're worked out from sightings (same day + same place name) | Nothing can get out of step; editing a visit just updates its sightings together (one save) |
 | Log the exact pin; the park is found from it (Apple Maps "area of interest", nature names only — not malls or business parks), else an area you used within 5 km, else the town. Editable | You click the field or hill you remember; the app groups it under "Torres del Paine" for you |
 | Journal groups consecutive days (≤2 days apart) in the same area into a stay | A 4-day park visit inside a 3-month trip reads as one entry, with every spot on one map |
+| One current group (Mammals / Birds / Reptiles) for Species, Explore, Tree, Progress and the "recorded here" list; Journal, Map and the species search in the form cover all groups | A day out has both a leopard and a hornbill; the lists stay focused. Checklists are mammal lists for now |
 | Editing a day keeps each sighting's own pin unless you click the map | Several spots in a day are no longer flattened into one |
 | `Views/AboutSection.swift` | "About": the Wikipedia paragraph on the species page, with More/Less |
 | `Views/LookAlikesSection.swift` | "Often confused with" cards on the species page |
@@ -144,7 +145,8 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 - [ ] Pin clustering when many sightings overlap
 
 ### v3 — discovery and more groups
-- [ ] Birds, then reptiles, amphibians… (switch group in the sidebar)
+- [x] Birds and reptiles (group switch in the toolbar)
+- [ ] Amphibians, fish, butterflies…; bird/reptile checklists
 - [x] App icon
 - [ ] About screen with iNaturalist credit
 - [ ] Publish on GitHub with a downloadable release

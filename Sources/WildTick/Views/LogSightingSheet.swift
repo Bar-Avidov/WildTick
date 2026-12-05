@@ -257,7 +257,7 @@ struct LogSightingSheet: View {
     }
 
     private var speciesResults: [Species] {
-        speciesQuery.trimmingCharacters(in: .whitespaces).isEmpty ? [] : speciesStore.search(speciesQuery, limit: 6)
+        speciesQuery.trimmingCharacters(in: .whitespaces).isEmpty ? [] : speciesStore.searchAll(speciesQuery, limit: 6)
     }
 
     private func add(_ s: Species) {
@@ -310,7 +310,7 @@ struct LogSightingSheet: View {
                 } else if let error = exploreStore.errors[key] {
                     Text(error).foregroundStyle(.secondary)
                 } else if all.isEmpty {
-                    Text("No mammals recorded here on iNaturalist — add species by name above.")
+                    Text("No \(speciesStore.group.name.lowercased()) recorded here on iNaturalist — add species by name above.")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(shown, id: \.species.id) { item in
@@ -322,7 +322,7 @@ struct LogSightingSheet: View {
                     }
                 }
             } else {
-                Text("Set the location first — then every mammal recorded there appears here to tick.")
+                Text("Set the location first — then every \(speciesStore.group.name.lowercased().dropLast()) recorded there appears here to tick.")
                     .foregroundStyle(.secondary)
             }
         } header: {

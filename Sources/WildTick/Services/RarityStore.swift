@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// Wild sightings per species, for the rarity score (see Rarity.swift).
-/// One download for the whole group — about 10 requests, one per second, ~200 KB —
+/// One download per group (mammals ~10 requests, birds/reptiles ~20–25, one per second),
 /// saved to rarity-<group>.json and refreshed every 60 days.
 @MainActor @Observable
 final class RarityStore {
@@ -11,37 +11,44 @@ final class RarityStore {
         let wildSightings: [Int: Int]
     }
 
+    /// Wild sightings per species, all groups together.
     private(set) var wildSightings: [Int: Int] = [:]
-    private(set) var isLoaded = false
-    private(set) var isLoading = false
-    private let groupID: Int
-    private var fileName: String { "rarity-\(groupID).json" }
+    /// Groups whose counts are here.
+    private(set) var loadedGroups: Set<Int> = []
+    private var fetchedAt: [Int: Date] = [:]
+    private var inFlight: Set<Int> = []
 
-    init(groupID: Int) {
-        self.groupID = groupID
-        if let saved = Storage.load(Saved.self, from: fileName) {
-            wildSightings = saved.wildSightings
-            isLoaded = true
-            needsRefresh = Date().timeIntervalSince(saved.fetched) > 60 * 24 * 3600
+    private func fileName(_ groupID: Int) -> String { "rarity-\(groupID).json" }
+
+    init() {
+        for g in SpeciesGroup.all {
+            if let saved = Storage.load(Saved.self, from: fileName(g.id)) {
+                wildSightings.merge(saved.wildSightings) { a, _ in a }
+                loadedGroups.insert(g.id)
+                fetchedAt[g.id] = saved.fetched
+            }
         }
     }
-    private var needsRefresh = true
 
-    /// Rarity of a species, once the counts are downloaded. Species with no wild
+    /// Rarity of a species, once its group's counts are downloaded. Species with no wild
     /// sightings at all aren't in iNaturalist's list, so they count as 0.
     func rarity(of species: Species) -> Rarity? {
-        guard isLoaded else { return nil }
+        guard let g = species.groupID, loadedGroups.contains(g) else { return nil }
         return Rarity(wildSightings: wildSightings[species.id] ?? 0, status: species.status)
     }
 
     func count(of species: Species) -> Int? {
-        isLoaded ? wildSightings[species.id] ?? 0 : nil
+        guard let g = species.groupID, loadedGroups.contains(g) else { return nil }
+        return wildSightings[species.id] ?? 0
     }
 
-    func loadIfNeeded() async {
-        guard needsRefresh, !isLoading else { return }
-        isLoading = true
-        defer { isLoading = false }
+    /// Downloads a group's counts if missing or older than 60 days.
+    func loadIfNeeded(_ group: SpeciesGroup) async {
+        let groupID = group.id
+        if let date = fetchedAt[groupID], Date().timeIntervalSince(date) < 60 * 24 * 3600 { return }
+        guard !inFlight.contains(groupID) else { return }
+        inFlight.insert(groupID)
+        defer { inFlight.remove(groupID) }
 
         struct Response: Decodable {
             struct Result: Decodable {
@@ -53,7 +60,7 @@ final class RarityStore {
         }
         var counts: [Int: Int] = [:]
         do {
-            for page in 1...40 {
+            for page in 1...60 {
                 var c = URLComponents(string: "https://api.inaturalist.org/v1/observations/species_counts")!
                 c.queryItems = [.init(name: "taxon_id", value: String(groupID)),
                                 .init(name: "verifiable", value: "true"),
@@ -70,11 +77,11 @@ final class RarityStore {
                 try await Task.sleep(for: .seconds(1))   // be gentle with iNaturalist
             }
         } catch {
-            return   // keep the old counts (if any); try again next launch
+            return   // keep the old counts (if any); try again next time
         }
-        wildSightings = counts
-        isLoaded = true
-        needsRefresh = false
-        Storage.save(Saved(fetched: Date(), wildSightings: counts), to: fileName)
+        wildSightings.merge(counts) { _, new in new }
+        loadedGroups.insert(groupID)
+        fetchedAt[groupID] = Date()
+        Storage.save(Saved(fetched: Date(), wildSightings: counts), to: fileName(groupID))
     }
 }

@@ -82,7 +82,7 @@ struct ContentView: View {
             case .journal: JournalScreen()
             }
         case .loading(let done, let total):
-            DownloadingView(done: done, total: total)
+            DownloadingView(group: speciesStore.group, done: done, total: total)
         case .failed(let message):
             ContentUnavailableView {
                 Label("Couldn't reach iNaturalist", systemImage: "wifi.exclamationmark")
@@ -109,14 +109,27 @@ struct ContentView: View {
         .disabled(speciesStore.state != .loaded)
     }
 
-    /// "🐾 42 / 6,880" at the left of the toolbar.
+    /// Left of the toolbar: 🐾 | 🐦 | 🦎 group switch (⌥⌘1–3), then "42 / 6,880" seen in that group.
+    /// Every screen shows the chosen group; the Journal and Map always show all your sightings.
     private var seenCounter: some View {
-        Label("\(sightingStore.seenSpeciesIDs.count) / \(speciesStore.species.count.formatted())",
-              systemImage: speciesStore.group.symbol)
-            .labelStyle(.titleAndIcon)
-            .font(.callout.monospacedDigit())
-            .foregroundStyle(.secondary)
-            .help("\(speciesStore.group.name) seen")
+        HStack(spacing: 8) {
+            Picker("Group", selection: Binding(get: { speciesStore.group }, set: { speciesStore.select($0) })) {
+                ForEach(SpeciesGroup.all) { g in
+                    Image(systemName: g.symbol).help(g.name).tag(g)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 110)
+            .help("Mammals, birds or reptiles (⌥⌘1–3)")
+
+            Text(speciesStore.state == .loaded
+                 ? "\(speciesStore.inCurrentGroup(sightingStore.seenSpeciesIDs).count) / \(speciesStore.species.count.formatted())"
+                 : "…")
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .help("\(speciesStore.group.name) seen")
+        }
     }
 
     /// Invisible buttons that give ⌘1 / ⌘2 / ⌘3 keyboard shortcuts.
@@ -125,6 +138,10 @@ struct ContentView: View {
             ForEach(Screen.allCases) { s in
                 Button(s.rawValue) { nav.screen = s }
                     .keyboardShortcut(s.shortcut, modifiers: .command)
+            }
+            ForEach(Array(SpeciesGroup.all.enumerated()), id: \.offset) { i, g in
+                Button(g.name) { speciesStore.select(g) }
+                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: [.command, .option])
             }
         }
         .opacity(0)
@@ -135,15 +152,16 @@ struct ContentView: View {
 
 /// Shown only on first launch while the species list downloads.
 struct DownloadingView: View {
+    let group: SpeciesGroup
     let done: Int
     let total: Int
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(systemName: "pawprint.fill")
+            Image(systemName: group.symbol + ".fill")
                 .font(.system(size: 48))
                 .foregroundStyle(.tint)
-            Text("Downloading the mammal list from iNaturalist…")
+            Text("Downloading the \(group.name.lowercased()) list from iNaturalist…")
                 .font(.title3)
             ProgressView(value: Double(done), total: Double(max(total, 1)))
                 .frame(width: 320)

@@ -40,11 +40,11 @@ extension Checklist {
         switch rule {
         case .families(let families):
             let wanted = Set(families)
-            return store.species
+            return store.species(in: .mammals)
                 .filter { wanted.contains($0.family ?? "") && !exclude.contains($0.scientificName) }
                 .map { ChecklistItem(id: String($0.id), name: $0.displayName, detail: $0.scientificName, species: [$0]) }
         case .slots(let slots):
-            let byName = Dictionary(store.species.map { ($0.scientificName, $0) }, uniquingKeysWith: { a, _ in a })
+            let byName = Dictionary(store.species(in: .mammals).map { ($0.scientificName, $0) }, uniquingKeysWith: { a, _ in a })
             return slots.map { slot in
                 let options = slot.scientificNames.compactMap { byName[$0] }
                 let detail = options.count > 1

@@ -6,7 +6,9 @@ struct ProgressScreen: View {
     @Environment(SightingStore.self) private var sightingStore
 
     var body: some View {
-        let seen = sightingStore.seenSpeciesIDs
+        // Only the current group (switch it in the toolbar).
+        let seen = speciesStore.inCurrentGroup(sightingStore.seenSpeciesIDs)
+        let mine = sightingStore.sightings.filter { speciesStore.isCurrent($0.speciesID) }
         let total = speciesStore.species.count
         let byOrder = orderStats(seen: seen)
 
@@ -23,12 +25,12 @@ struct ProgressScreen: View {
 
                 // Stat tiles
                 HStack(spacing: 12) {
-                    StatTile(value: sightingStore.sightings.count, label: "Sightings", symbol: "binoculars")
-                    StatTile(value: sightingStore.countries.count, label: "Countries", symbol: "globe.europe.africa")
+                    StatTile(value: mine.count, label: "Sightings", symbol: "binoculars")
+                    StatTile(value: Set(mine.compactMap(\.country)).count, label: "Countries", symbol: "globe.europe.africa")
                     StatTile(value: byOrder.filter { $0.seen > 0 }.count, label: "Orders", symbol: "square.stack.3d.up")
                 }
 
-                if sightingStore.sightings.isEmpty {
+                if mine.isEmpty {
                     ContentUnavailableView("No sightings yet", systemImage: "binoculars",
                                            description: Text("Open a species and press “I saw it!”, or drop a pin on the Map."))
                 } else {
@@ -73,7 +75,7 @@ struct ProgressScreen: View {
     private func countriesPanel(seen: Set<Int>) -> some View {
         // species count per country
         var perCountry: [String: Set<Int>] = [:]
-        for s in sightingStore.sightings {
+        for s in sightingStore.sightings where speciesStore.isCurrent(s.speciesID) {
             perCountry[s.country ?? "Unknown", default: []].insert(s.speciesID)
         }
         let rows = perCountry.map { ($0.key, $0.value.count) }.sorted { $0.1 > $1.1 }
@@ -94,7 +96,7 @@ struct ProgressScreen: View {
     private var recentPanel: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Recent sightings").font(.headline)
-            ForEach(sightingStore.sightings.sorted { $0.date > $1.date }.prefix(10)) { s in
+            ForEach(sightingStore.sightings.filter { speciesStore.isCurrent($0.speciesID) }.sorted { $0.date > $1.date }.prefix(10)) { s in
                 let species = speciesStore.byID[s.speciesID]
                 HStack(spacing: 8) {
                     SpeciesThumbnail(url: species?.photoURL(.small), size: 32).photoPreview(species)

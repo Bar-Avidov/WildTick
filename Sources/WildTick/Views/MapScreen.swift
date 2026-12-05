@@ -87,7 +87,7 @@ struct MapScreen: View {
                     Label(exploringPoint ? "Cancel" : "What's here?",
                           systemImage: exploringPoint ? "xmark" : "binoculars")
                 }
-                .help("Click, then click anywhere on the map to see which mammals were recorded around there")
+                .help("Click, then click anywhere on the map to see which animals were recorded around there")
             }
             ToolbarItem {
                 Button {

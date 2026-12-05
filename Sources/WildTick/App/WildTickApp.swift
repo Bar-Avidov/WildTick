@@ -11,7 +11,7 @@ struct WildTickApp: App {
     @State private var similarStore = SimilarStore()
     @State private var exploreStore = ExploreStore()
     @State private var wikiStore = WikiStore()
-    @State private var rarityStore = RarityStore(groupID: SpeciesGroup.mammals.id)
+    @State private var rarityStore = RarityStore()
 
     var body: some Scene {
         WindowGroup("WildTick") {
@@ -27,8 +27,12 @@ struct WildTickApp: App {
                 .frame(minWidth: 1000, minHeight: 650)
                 .task {
                     await speciesStore.load()
-                    await rarityStore.loadIfNeeded()   // after, so we never hit iNaturalist twice at once
+                    await rarityStore.loadIfNeeded(speciesStore.group)   // after, so we never hit iNaturalist twice at once
                     await sightingStore.fillMissingAreas()   // parks for older sightings (Apple Maps)
+                }
+                // Switching to Birds/Reptiles: their rarity counts, once the species list is in.
+                .task(id: "\(speciesStore.group.id)-\(speciesStore.state == .loaded)") {
+                    if speciesStore.state == .loaded { await rarityStore.loadIfNeeded(speciesStore.group) }
                 }
         }
         .commands {

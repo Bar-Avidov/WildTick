@@ -111,7 +111,7 @@ struct ExploreScreen: View {
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("What could I see here?").font(.title2.bold())
-            Text("Search a national park, reserve or any place to see every mammal recorded there on iNaturalist — most observed first, with the ones you haven't seen yet highlighted.")
+            Text("Search a national park, reserve or any place to see every \(speciesStore.group.name.lowercased().dropLast()) recorded there on iNaturalist — most observed first, with the ones you haven't seen yet highlighted.")
                 .foregroundStyle(.secondary)
             Text("Or use **What's here?** on the Map to explore around any point.")
                 .font(.callout).foregroundStyle(.secondary)

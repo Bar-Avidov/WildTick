@@ -23,6 +23,8 @@ struct Species: Codable, Identifiable, Hashable {
     var iucn: Int? = nil
     /// True for fossil species (cave bear, woolly rhino…). Hidden from the app.
     var extinct: Bool? = nil
+    /// Which group it belongs to (Mammals 40151, Birds 3, Reptiles 26036). Set when loaded.
+    var groupID: Int? = nil
 
     /// What we show as the title: common name if there is one, else scientific.
     var displayName: String { commonName ?? scientificName }
@@ -56,8 +58,10 @@ struct SpeciesGroup: Identifiable, Hashable {
     let name: String
     let symbol: String   // SF Symbol icon name
 
-    static let mammals = SpeciesGroup(id: 40151, name: "Mammals", symbol: "pawprint")
-    // Coming later:
-    // static let birds    = SpeciesGroup(id: 3,     name: "Birds",    symbol: "bird")
-    // static let reptiles = SpeciesGroup(id: 26036, name: "Reptiles", symbol: "lizard")
+    static let mammals  = SpeciesGroup(id: 40151, name: "Mammals",  symbol: "pawprint")
+    static let birds    = SpeciesGroup(id: 3,     name: "Birds",    symbol: "bird")
+    static let reptiles = SpeciesGroup(id: 26036, name: "Reptiles", symbol: "lizard")
+    static let all: [SpeciesGroup] = [.mammals, .birds, .reptiles]
+
+    static func with(id: Int) -> SpeciesGroup? { all.first { $0.id == id } }
 }
