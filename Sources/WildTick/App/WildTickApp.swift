@@ -28,6 +28,7 @@ struct WildTickApp: App {
                 .task {
                     await speciesStore.load()
                     await rarityStore.loadIfNeeded()   // after, so we never hit iNaturalist twice at once
+                    await sightingStore.fillMissingAreas()   // parks for older sightings (Apple Maps)
                 }
         }
         .commands {

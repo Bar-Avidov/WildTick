@@ -201,7 +201,7 @@ struct SightingRow: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "mappin.circle.fill").foregroundStyle(.red).font(.title3)
             VStack(alignment: .leading, spacing: 2) {
-                Text(sighting.placeName).fontWeight(.medium)
+                Text(sighting.displayPlace).fontWeight(.medium)
                 Text(sighting.date.formatted(date: .long, time: .omitted))
                     .font(.caption).foregroundStyle(.secondary)
                 if !sighting.notes.isEmpty {

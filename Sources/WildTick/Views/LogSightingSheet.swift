@@ -21,8 +21,17 @@ struct LogSightingSheet: View {
     @State private var speciesQuery = ""
     @State private var date = Date()
     @State private var coordinate: CLLocationCoordinate2D?
+    /// Label for the exact spot, e.g. "950 m from Grey Refuge Trailhead" (filled in from the pin).
     @State private var placeName = ""
+    /// The park / area, e.g. "Parque Nacional Torres del Paine" (filled in from the pin).
+    @State private var area = ""
     @State private var country: String?
+    /// Typed by hand → no longer overwritten when the pin moves.
+    @State private var areaEdited = false
+    @State private var labelEdited = false
+    /// Editing a visit: pins stay where they are unless you click the map.
+    @State private var locationChanged = false
+    @State private var lookingUp = false
     @State private var notes = ""
     @State private var placeQuery = ""
     @State private var placeResults: [Places.Result] = []
@@ -45,7 +54,10 @@ struct LogSightingSheet: View {
         _chosen = State(initialValue: species)
         _date = State(initialValue: visit.date)
         _coordinate = State(initialValue: visit.coordinate)
-        _placeName = State(initialValue: visit.placeName)
+        _placeName = State(initialValue: visit.spots.count == 1 ? visit.sightings[0].placeName : "")
+        _area = State(initialValue: visit.sightings[0].area ?? "")
+        _areaEdited = State(initialValue: true)
+        _labelEdited = State(initialValue: true)
         _country = State(initialValue: visit.country)
         _notes = State(initialValue: visit.notes)
         _camera = State(initialValue: .region(MKCoordinateRegion(center: visit.coordinate,
@@ -59,7 +71,6 @@ struct LogSightingSheet: View {
         _park = State(initialValue: park)
         let start = coordinate ?? park?.region.center
         _coordinate = State(initialValue: start)
-        if case .place(let p) = park { _placeName = State(initialValue: p.name) }
         _camera = State(initialValue: park.map { .region($0.region) }
             ?? start.map { .region(MKCoordinateRegion(center: $0, span: .init(latitudeDelta: 3, longitudeDelta: 3))) }
             ?? .automatic)
@@ -112,9 +123,14 @@ struct LogSightingSheet: View {
         }
         .fitAboveDock(width: 640, idealHeight: 860)
         .onAppear {
-            // Opened with a location but no park: name the spot.
-            if let coordinate, park == nil, placeName.isEmpty { describe(coordinate) }
-            if let coordinate, park != nil { describe(coordinate, keepName: true) }   // just the country
+            if editing != nil { return }
+            if let coordinate {
+                describe(coordinate)   // park + spot label for the starting pin
+            } else if let last = sightingStore.sightings.last {
+                // Day 2 of a trip: open zoomed in where you logged last, ready for the next spot.
+                camera = .region(MKCoordinateRegion(center: last.coordinate,
+                                                    span: .init(latitudeDelta: 0.25, longitudeDelta: 0.25)))
+            }
         }
         .task(id: suggestionTarget?.key) {   // key ignores the place name, so typing it doesn't reload
             if let target = suggestionTarget {
@@ -143,9 +159,9 @@ struct LogSightingSheet: View {
                 ForEach(placeResults.prefix(5)) { r in
                     Button {
                         placeResults = []
-                        setLocation(r.coordinate, name: [r.name, r.subtitle].filter { !$0.isEmpty }.joined(separator: ", "))
+                        setLocation(r.coordinate)
                         camera = .region(MKCoordinateRegion(center: r.coordinate,
-                                                            span: .init(latitudeDelta: 1.5, longitudeDelta: 1.5)))
+                                                            span: .init(latitudeDelta: 0.3, longitudeDelta: 0.3)))
                     } label: {
                         VStack(alignment: .leading) {
                             Text(r.name)
@@ -160,24 +176,42 @@ struct LogSightingSheet: View {
 
             MapReader { proxy in
                 Map(position: $camera) {
-                    if let coordinate {
+                    if let editing, !locationChanged {
+                        // Editing: every species keeps its own pin.
+                        ForEach(Array(editing.spots.enumerated()), id: \.offset) { _, spot in
+                            Marker(spot.label.isEmpty ? "Sighting" : spot.label, systemImage: "pawprint.fill",
+                                   coordinate: spot.coordinate)
+                                .tint(.red)
+                        }
+                    } else if let coordinate {
                         Marker(chosen.count == 1 ? chosen[0].displayName : "Sightings", systemImage: "pawprint.fill",
                                coordinate: coordinate)
                             .tint(.red)
                     }
                 }
-                .mapStyle(.hybrid)
+                .mapStyle(.hybrid(elevation: .realistic))
+                .mapControls { MapZoomStepper(); MapCompass() }
                 .onTapGesture { point in
-                    if let c = proxy.convert(point, from: .local) { setLocation(c, name: nil) }
+                    if let c = proxy.convert(point, from: .local) { setLocation(c) }
                 }
             }
-            .frame(height: 200)
+            .frame(height: 260)
             .clipShape(RoundedRectangle(cornerRadius: 8))
 
-            Text("Click the map to place the pin exactly where you saw them.")
+            Text(editing != nil && !locationChanged && (editing?.spots.count ?? 0) > 1
+                 ? "Each species keeps its own pin. Click the map only to move all of them to one spot."
+                 : "Zoom in and click the exact spot — the field, the hill. The park is found automatically.")
                 .font(.caption).foregroundStyle(.secondary)
 
-            TextField("Place name", text: $placeName, prompt: Text("Name shown in your Journal"))
+            HStack {
+                TextField("Park / area", text: Binding(get: { area }, set: { area = $0; areaEdited = true }),
+                          prompt: Text("Found from the pin, e.g. Torres del Paine"))
+                if lookingUp { ProgressView().controlSize(.small) }
+            }
+            TextField("Spot", text: Binding(get: { placeName }, set: { placeName = $0; labelEdited = true }),
+                      prompt: Text(editing != nil && !locationChanged && (editing?.spots.count ?? 0) > 1
+                                   ? "Several spots — kept as they are" : "Optional, e.g. hill above the lake"))
+                .disabled(editing != nil && !locationChanged && (editing?.spots.count ?? 0) > 1)
         }
     }
 
@@ -338,33 +372,41 @@ struct LogSightingSheet: View {
         Task { placeResults = await Places.search(q) }
     }
 
-    private func setLocation(_ c: CLLocationCoordinate2D, name: String?) {
+    private func setLocation(_ c: CLLocationCoordinate2D) {
         // A pin outside the park's box means a new place: suggestions switch to the pin.
         if let park, !park.region.contains(c) { self.park = nil }
         coordinate = c
-        if let name { placeName = name }
-        describe(c, keepName: name != nil || park != nil)
+        locationChanged = true
+        labelEdited = false   // a new spot gets a new label
+        describe(c)
     }
 
-    /// Ask Apple Maps what's at this point (fills place name + country).
-    private func describe(_ c: CLLocationCoordinate2D, keepName: Bool = false) {
+    /// Ask Apple Maps about the pin: park (or one you used nearby, or the town),
+    /// a label for the spot, and the country. Never overwrites what you typed.
+    private func describe(_ c: CLLocationCoordinate2D) {
+        lookingUp = true
         Task {
-            let d = await Places.describe(c)
-            country = d.country
-            if !keepName { placeName = d.place }
+            let spot = await Places.describeSpot(c)
+            guard coordinate?.latitude == c.latitude, coordinate?.longitude == c.longitude else { return }   // pin moved again
+            country = spot.country
+            if !areaEdited { area = sightingStore.area(for: spot, at: c) }
+            if !labelEdited { placeName = spot.label }
+            lookingUp = false
         }
     }
 
     private func save() {
         guard let coordinate, !chosen.isEmpty else { return }
-        let place = placeName.isEmpty
-            ? String(format: "%.4f, %.4f", coordinate.latitude, coordinate.longitude)
-            : placeName
+        let areaName = area.trimmingCharacters(in: .whitespaces)
+        let label = placeName.trimmingCharacters(in: .whitespaces)
+        let place = !label.isEmpty ? label
+            : !areaName.isEmpty ? areaName
+            : String(format: "%.4f, %.4f", coordinate.latitude, coordinate.longitude)
         let note = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         func fresh(_ species: Species) -> Sighting {
             Sighting(speciesID: species.id, date: date,
                      latitude: coordinate.latitude, longitude: coordinate.longitude,
-                     placeName: place, country: country, notes: note)
+                     placeName: place, area: areaName, country: country, notes: note)
         }
         if let editing {
             // Kept species: same sighting, new date/place/notes. Untouched: deleted. New: added.
@@ -372,8 +414,13 @@ struct LogSightingSheet: View {
             var updated: [Sighting] = [], deleted: Set<UUID> = []
             for var s in editing.sightings {
                 guard keep.contains(s.speciesID) else { deleted.insert(s.id); continue }
-                s.date = date; s.latitude = coordinate.latitude; s.longitude = coordinate.longitude
-                s.placeName = place; s.country = country; s.notes = note
+                s.date = date; s.notes = note; s.area = areaName
+                if locationChanged {
+                    s.latitude = coordinate.latitude; s.longitude = coordinate.longitude
+                    s.placeName = place; s.country = country
+                } else if editing.spots.count == 1, labelEdited {
+                    s.placeName = place
+                }
                 updated.append(s)
             }
             let had = Set(editing.speciesIDs)

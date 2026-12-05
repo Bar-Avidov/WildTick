@@ -133,7 +133,7 @@ struct RangeMapView: NSViewRepresentable {
             map.addAnnotations(sightings.map { s in
                 let pin = MKPointAnnotation()
                 pin.coordinate = s.coordinate
-                pin.title = s.placeName
+                pin.title = s.displayPlace
                 return pin
             })
         }

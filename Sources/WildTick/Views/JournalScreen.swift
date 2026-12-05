@@ -1,9 +1,10 @@
 import SwiftUI
 import MapKit
 
-/// Journal: every visit — a place on a date, with all the species you saw there —
-/// newest first. Pick one to see it, edit it (date, place, notes, species), add more
-/// species to it, or delete it.
+/// Journal: every visit — a park (or place) on a date, with all the species you saw
+/// there — newest first. Consecutive days in the same park are grouped into a "stay"
+/// (e.g. Torres del Paine, 4 days): open it for all its species and spots on one map,
+/// or expand it to see each day. Days can be edited, added to or deleted.
 struct JournalScreen: View {
     @Environment(SpeciesStore.self) private var speciesStore
     @Environment(SightingStore.self) private var sightingStore
@@ -13,10 +14,14 @@ struct JournalScreen: View {
     @State private var editingVisit: Visit?
     @State private var addingVisit = false
     @State private var confirmDelete: Visit?
+    /// Stays that are expanded to show their days.
+    @State private var expanded: Set<String> = []
 
     var body: some View {
         let visits = filtered(sightingStore.visits)
+        let stays = Stay.group(visits)
         let selected = visits.first { $0.id == nav.journalSelectedID }
+        let selectedStay = stays.first { $0.id == nav.journalSelectedID }
 
         HSplitView {
             VStack(spacing: 0) {
@@ -31,7 +36,7 @@ struct JournalScreen: View {
                     ContentUnavailableView("No visits yet", systemImage: "book.closed",
                                            description: Text("Click + to log a day out: one place and date, every species you saw."))
                 } else {
-                    visitList(visits)
+                    stayList(stays)
                 }
             }
             .frame(minWidth: 320, idealWidth: 380, maxWidth: 480)
@@ -41,6 +46,8 @@ struct JournalScreen: View {
                     VisitDetail(visit: selected,
                                 edit: { editingVisit = selected },
                                 delete: { confirmDelete = selected })
+                } else if let selectedStay {
+                    StayDetail(stay: selectedStay, openDay: { open(day: $0, in: selectedStay) })
                 } else {
                     ContentUnavailableView("Choose a visit", systemImage: "book",
                                            description: Text("Pick a day on the left to see and edit it."))
@@ -50,7 +57,9 @@ struct JournalScreen: View {
         }
         .navigationTitle("Journal")
         .onAppear {
-            if nav.journalSelectedID == nil { nav.journalSelectedID = sightingStore.visits.first?.id }
+            if nav.journalSelectedID == nil, let first = sightingStore.stays.first {
+                nav.journalSelectedID = first.visits.count > 1 ? first.id : first.visits[0].id
+            }
         }
         .sheet(item: $editingVisit) { visit in
             LogSightingSheet(editing: visit,
@@ -74,26 +83,48 @@ struct JournalScreen: View {
 
     // MARK: - List
 
-    private func visitList(_ visits: [Visit]) -> some View {
+    /// Year sections → stays. A one-day stay is a plain row; a longer one expands into its days.
+    private func stayList(_ stays: [Stay]) -> some View {
         @Bindable var nav = nav
-        let years = Dictionary(grouping: visits) { Calendar.current.component(.year, from: $0.date) }
+        let years = Dictionary(grouping: stays) { Calendar.current.component(.year, from: $0.end) }
         return List(selection: $nav.journalSelectedID) {
             ForEach(years.keys.sorted(by: >), id: \.self) { year in
                 Section {
-                    ForEach(years[year]!) { visit in
-                        VisitRow(visit: visit).tag(visit.id)
-                            .contextMenu {
-                                Button("Edit Visit…") { editingVisit = visit }
-                                Button("Delete Visit…", role: .destructive) { confirmDelete = visit }
+                    ForEach(years[year]!) { stay in
+                        if stay.visits.count == 1 {
+                            dayRow(stay.visits[0], inStay: false)
+                        } else {
+                            DisclosureGroup(isExpanded: Binding(
+                                get: { expanded.contains(stay.id) },
+                                set: { if $0 { expanded.insert(stay.id) } else { expanded.remove(stay.id) } })) {
+                                ForEach(stay.visits) { dayRow($0, inStay: true) }
+                            } label: {
+                                StayRow(stay: stay).tag(stay.id)
                             }
+                        }
                     }
                 } header: {
-                    let count = years[year]!.reduce(0) { $0 + $1.sightings.count }
-                    Text("\(String(year)) · \(years[year]!.count) visits · \(count) sightings")
+                    let list = years[year]!
+                    let days = list.reduce(0) { $0 + $1.days }
+                    let sightings = list.reduce(0) { $0 + $1.sightings.count }
+                    Text("\(String(year)) · \(days) day\(days == 1 ? "" : "s") · \(sightings) sightings")
                 }
             }
         }
         .listStyle(.sidebar)
+    }
+
+    private func dayRow(_ visit: Visit, inStay: Bool) -> some View {
+        VisitRow(visit: visit, inStay: inStay).tag(visit.id)
+            .contextMenu {
+                Button("Edit Day…") { editingVisit = visit }
+                Button("Delete Day…", role: .destructive) { confirmDelete = visit }
+            }
+    }
+
+    private func open(day visit: Visit, in stay: Stay) {
+        expanded.insert(stay.id)
+        nav.journalSelectedID = visit.id
     }
 
     private func filtered(_ visits: [Visit]) -> [Visit] {
@@ -101,6 +132,7 @@ struct JournalScreen: View {
         guard !q.isEmpty else { return visits }
         return visits.filter { v in
             v.placeName.localizedCaseInsensitiveContains(q)
+                || v.sightings.contains { $0.placeName.localizedCaseInsensitiveContains(q) }
                 || (v.country?.localizedCaseInsensitiveContains(q) ?? false)
                 || v.notes.localizedCaseInsensitiveContains(q)
                 || v.speciesIDs.contains { id in
@@ -115,6 +147,8 @@ struct JournalScreen: View {
 /// A visit in the list: date, place, number of species, a strip of small photos.
 struct VisitRow: View {
     let visit: Visit
+    /// Inside a stay the park is already in the heading, so show the spots instead.
+    var inStay = false
     @Environment(SpeciesStore.self) private var speciesStore
 
     var body: some View {
@@ -125,7 +159,7 @@ struct VisitRow: View {
                 Spacer()
                 Text("\(visit.sightings.count) species").font(.caption).foregroundStyle(.secondary)
             }
-            Text([visit.placeName, visit.country].compactMap { $0 }.uniqued().joined(separator: " · "))
+            Text(inStay ? spotsText : [visit.placeName, visit.country].compactMap { $0 }.uniqued().joined(separator: " · "))
                 .font(.callout).foregroundStyle(.secondary).lineLimit(1)
             HStack(spacing: 3) {
                 ForEach(visit.speciesIDs.prefix(7), id: \.self) { id in
@@ -137,6 +171,160 @@ struct VisitRow: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private var spotsText: String {
+        let labels = visit.spots.map(\.label).filter { !$0.isEmpty && $0 != visit.placeName }
+        return labels.isEmpty ? "\(visit.spots.count) spot\(visit.spots.count == 1 ? "" : "s")"
+                              : labels.joined(separator: " · ")
+    }
+}
+
+/// A stay in the list: park, dates, days and species, a strip of small photos.
+struct StayRow: View {
+    let stay: Stay
+    @Environment(SpeciesStore.self) private var speciesStore
+
+    var body: some View {
+        let species = stay.speciesIDs
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(stay.title).fontWeight(.semibold).lineLimit(1)
+                Spacer()
+                Text("\(stay.days) days · \(species.count) species").font(.caption).foregroundStyle(.secondary)
+            }
+            Text([dateRange(stay.start, stay.end), stay.country].compactMap { $0 }.joined(separator: " · "))
+                .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            HStack(spacing: 3) {
+                ForEach(species.prefix(7), id: \.self) { id in
+                    SpeciesThumbnail(url: speciesStore.byID[id]?.photoURL(.small), size: 26).photoPreview(speciesStore.byID[id])
+                }
+                if species.count > 7 {
+                    Text("+\(species.count - 7)").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// "12–15 Feb 2025", or "30 Jan – 2 Feb 2025".
+func dateRange(_ start: Date, _ end: Date) -> String {
+    let cal = Calendar.current
+    if cal.isDate(start, inSameDayAs: end) { return end.formatted(.dateTime.day().month(.abbreviated).year()) }
+    if cal.isDate(start, equalTo: end, toGranularity: .month) {
+        return "\(start.formatted(.dateTime.day()))–\(end.formatted(.dateTime.day().month(.abbreviated).year()))"
+    }
+    return "\(start.formatted(.dateTime.day().month(.abbreviated))) – \(end.formatted(.dateTime.day().month(.abbreviated).year()))"
+}
+
+/// A stay on the right: the park, its dates, one map with every spot, all species
+/// (with how many days you saw each), and the days to open.
+struct StayDetail: View {
+    let stay: Stay
+    let openDay: (Visit) -> Void
+    @Environment(SpeciesStore.self) private var speciesStore
+    @Environment(AppNavigation.self) private var nav
+
+    var body: some View {
+        let sightings = stay.sightings
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(stay.title).font(.title.bold())
+                    Label([dateRange(stay.start, stay.end), "\(stay.days) days", stay.country].compactMap { $0 }.joined(separator: " · "),
+                          systemImage: "calendar")
+                        .foregroundStyle(.secondary)
+                }
+
+                SpotsMap(sightings: sightings)
+                    .frame(maxWidth: 640, minHeight: 300, maxHeight: 300)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .id(stay.id + "|\(sightings.count)")
+                Text("Each pin is a spot where you saw something. Hover a pin for what and when.")
+                    .font(.caption).foregroundStyle(.secondary)
+
+                Text("\(stay.speciesIDs.count) species").font(.headline)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], alignment: .leading, spacing: 14) {
+                    ForEach(stay.speciesIDs, id: \.self) { id in
+                        if let species = speciesStore.byID[id] {
+                            let days = Set(sightings.filter { $0.speciesID == id }.map { Visit.dayString($0.date) }).count
+                            Button {
+                                nav.cameFromExplore = false
+                                nav.show(species: id)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    PhotoFrame(url: species.photoURL(.small), width: 140, height: 105, cornerRadius: 8)
+                                    Text(species.displayName).font(.callout.weight(.semibold)).lineLimit(1)
+                                    Text(days > 1 ? "seen on \(days) days" : species.scientificName)
+                                        .font(.caption).italic(days <= 1).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                .frame(width: 140, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Open \(species.displayName)")
+                        }
+                    }
+                }
+
+                Text("Days").font(.headline)
+                ForEach(stay.visits) { visit in
+                    Button { openDay(visit) } label: {
+                        HStack {
+                            Text(visit.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                                .fontWeight(.medium).frame(width: 110, alignment: .leading)
+                            Text(visit.speciesIDs.compactMap { speciesStore.byID[$0]?.displayName }.joined(separator: ", "))
+                                .foregroundStyle(.secondary).lineLimit(1)
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                        }
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: 640)
+                }
+            }
+            .padding(20)
+        }
+    }
+}
+
+/// A satellite map with a pin for every exact spot, zoomed to fit them all.
+/// Each pin is labelled with what you saw there (and when, if over several days).
+struct SpotsMap: View {
+    let sightings: [Sighting]
+    @Environment(SpeciesStore.self) private var speciesStore
+
+    var body: some View {
+        let spots = Dictionary(grouping: sightings) { "\($0.latitude),\($0.longitude)" }.values.map { $0 }
+        let multiDay = Set(sightings.map { Visit.dayString($0.date) }).count > 1
+        Map(initialPosition: .region(Self.fit(sightings.map(\.coordinate)))) {
+            ForEach(spots, id: \.first!.id) { group in
+                let names = group.compactMap { speciesStore.byID[$0.speciesID]?.displayName }.joined(separator: ", ")
+                let when = multiDay ? " · " + group[0].date.formatted(.dateTime.day().month(.abbreviated)) : ""
+                Marker(names + when, systemImage: "pawprint.fill", coordinate: group[0].coordinate).tint(.red)
+            }
+        }
+        .mapStyle(.hybrid(elevation: .realistic))
+        .mapControls { MapZoomStepper(); MapCompass() }
+    }
+
+    /// A region that shows every coordinate with some margin (at least ~2 km across).
+    static func fit(_ coords: [CLLocationCoordinate2D]) -> MKCoordinateRegion {
+        guard let first = coords.first else {
+            return MKCoordinateRegion(center: .init(latitude: 0, longitude: 0), span: .init(latitudeDelta: 100, longitudeDelta: 100))
+        }
+        var minLat = first.latitude, maxLat = first.latitude, minLng = first.longitude, maxLng = first.longitude
+        for c in coords {
+            minLat = min(minLat, c.latitude); maxLat = max(maxLat, c.latitude)
+            minLng = min(minLng, c.longitude); maxLng = max(maxLng, c.longitude)
+        }
+        return MKCoordinateRegion(
+            center: .init(latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2),
+            span: .init(latitudeDelta: max((maxLat - minLat) * 1.4, 0.02),
+                        longitudeDelta: max((maxLng - minLng) * 1.4, 0.02)))
     }
 }
 
@@ -168,14 +356,10 @@ struct VisitDetail: View {
                         .help("Delete this visit")
                 }
 
-                Map(initialPosition: .region(MKCoordinateRegion(center: visit.coordinate,
-                                                                span: .init(latitudeDelta: 0.6, longitudeDelta: 0.6)))) {
-                    Marker(visit.placeName, systemImage: "pawprint.fill", coordinate: visit.coordinate).tint(.red)
-                }
-                .mapStyle(.hybrid)
-                .frame(maxWidth: 560, minHeight: 200, maxHeight: 200)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .id(visit.id)
+                SpotsMap(sightings: visit.sightings)
+                    .frame(maxWidth: 640, minHeight: 260, maxHeight: 260)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .id(visit.id + "|\(visit.sightings.map(\.latitude).reduce(0, +))")
 
                 if !visit.notes.isEmpty {
                     Text(visit.notes)
@@ -205,7 +389,10 @@ struct VisitDetail: View {
             VStack(alignment: .leading, spacing: 3) {
                 PhotoFrame(url: species.photoURL(.small), width: 140, height: 105, cornerRadius: 8)
                 Text(species.displayName).font(.callout.weight(.semibold)).lineLimit(1)
-                Text(species.scientificName).font(.caption).italic().foregroundStyle(.secondary).lineLimit(1)
+                Text(sighting.placeName != visit.placeName && !sighting.placeName.isEmpty
+                     ? sighting.placeName : species.scientificName)
+                    .font(.caption).italic(sighting.placeName == visit.placeName || sighting.placeName.isEmpty)
+                    .foregroundStyle(.secondary).lineLimit(1)
             }
             .frame(width: 140, alignment: .leading)
             .contentShape(Rectangle())

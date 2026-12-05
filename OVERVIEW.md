@@ -39,7 +39,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Models/HigherTaxon.swift` | Orders, families and bigger branches: English names + tree shape |
 | `Models/ConservationStatus.swift` | IUCN categories (NT, VU, EN, CR…), colours, the small status badge |
 | `Models/Checklist.swift` | Themed checklists (Big Five, Bears, Deer…): by family, or hand-picked "any of" slots |
-| `Models/Sighting.swift` | What a sighting is; `Visit` = sightings grouped by day + place |
+| `Models/Sighting.swift` | A sighting: exact pin + spot label + park/area; `Visit` = one day in one area; `Stay` = consecutive days in one area |
 | `Services/INaturalistClient.swift` | Talks to iNaturalist (1 request/sec, identifies itself) |
 | `Services/SpeciesStore.swift` | Downloads + caches species and taxonomy, English names, search, builds the tree |
 | `Services/SightingStore.swift` | Your sightings: add, delete, save |
@@ -57,6 +57,9 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Models/Rarity.swift` | Rarity 1–5 (Common → Very rare): formula + the ◆◆◆◇◇ badge |
 | Log a whole visit at once (toolbar "+" ⇧⌘N, Explore "I was here", species page, map pin) | A safari day = 20 species at one place and date; ticking from what's recorded there beats typing 20 names. Saved as separate sightings, so everything else (lists, map, progress) just works |
 | Visits aren't stored — they're worked out from sightings (same day + same place name) | Nothing can get out of step; editing a visit just updates its sightings together (one save) |
+| Log the exact pin; the park is found from it (Apple Maps "area of interest", nature names only — not malls or business parks), else an area you used within 5 km, else the town. Editable | You click the field or hill you remember; the app groups it under "Torres del Paine" for you |
+| Journal groups consecutive days (≤2 days apart) in the same area into a stay | A 4-day park visit inside a 3-month trip reads as one entry, with every spot on one map |
+| Editing a day keeps each sighting's own pin unless you click the map | Several spots in a day are no longer flattened into one |
 | `Views/AboutSection.swift` | "About": the Wikipedia paragraph on the species page, with More/Less |
 | `Views/LookAlikesSection.swift` | "Often confused with" cards on the species page |
 | `Views/BrowseView.swift` | Species list with search, seen/not-seen and order filters |
@@ -65,7 +68,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Views/HoverPreview.swift` | `.photoPreview(...)`: rest the mouse on a small photo → big 500-px version pops up (form, lists, Explore, look-alikes, Journal, Progress) |
 | `Views/SearchBox.swift` | The one search box used everywhere: 🔍 + text + ✕, click anywhere in it to type |
 | `Views/FitAboveDock.swift` | `.fitAboveDock(...)`: pop-up sheets size themselves to end above the Dock — use it for every sheet |
-| `Views/JournalScreen.swift` | Journal (⌘7): visits (day + place) newest first, grouped by year, searchable; a visit's map, notes and species; edit / add species / delete |
+| `Views/JournalScreen.swift` | Journal (⌘7): stays (consecutive days in one park) → days, by year, searchable; a stay = all its spots on one map + all species; a day = its spots, notes, species; edit / add species / delete |
 | `Views/LogSightingSheet.swift` | The sighting form: one date + place, many species — "Add a species by name" box (Return adds the top result), "Your list", then "Recorded here" (iNaturalist) to tick; ⌘Return saves one sighting per species |
 | `Views/MapScreen.swift` | World map of photo pins, Drop Pin mode, place search, satellite |
 | `Views/ProgressScreen.swift` | Scoreboard: total, by order, countries, recent |
@@ -125,6 +128,8 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 - [x] Rarity 1–5 on species pages, lists and Explore; "Rarest first" sort
 - [x] Log many species at once (same place and date), ticking from species recorded there
 - [x] Journal: all visits (date + place), edit date/place/notes/species, add species, delete
+- [x] Exact spots with automatic park detection; Journal groups days in the same park
+- [ ] Trips (named date ranges, e.g. "South America 2025") above parks in the Journal
 - [x] Conservation status badges + "Threatened" filter
 - [x] Look-alike species on each species page
 - [x] Themed checklists (13 lists)

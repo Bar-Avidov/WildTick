@@ -190,7 +190,7 @@ struct SightingCard: View {
                 if let species {
                     Text(species.scientificName).font(.caption).italic().foregroundStyle(.secondary)
                 }
-                Text("\(sighting.placeName) · \(sighting.date.formatted(date: .abbreviated, time: .omitted))")
+                Text("\(sighting.displayPlace) · \(sighting.date.formatted(date: .abbreviated, time: .omitted))")
                     .font(.callout)
                 if !sighting.notes.isEmpty {
                     Text(sighting.notes).font(.callout).foregroundStyle(.secondary).lineLimit(3)

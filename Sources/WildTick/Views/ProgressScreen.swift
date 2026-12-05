@@ -100,7 +100,7 @@ struct ProgressScreen: View {
                     SpeciesThumbnail(url: species?.photoURL(.small), size: 32).photoPreview(species)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(species?.displayName ?? "Unknown").font(.callout.weight(.medium))
-                        Text("\(s.placeName) · \(s.date.formatted(date: .abbreviated, time: .omitted))")
+                        Text("\(s.displayPlace) · \(s.date.formatted(date: .abbreviated, time: .omitted))")
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
