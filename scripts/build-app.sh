@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds WildTick and wraps it into a double-clickable Mac app: build/WildTick.app
+# Builds WildTick and wraps it into a double-clickable Mac app: build/WildTick.app,
+# then copies it into /Applications (skip that with: ./scripts/build-app.sh --no-install)
 # (Without full Xcode, Swift only produces a bare program; a ".app" is just a
 #  folder with that program plus an Info.plist describing it.)
 set -euo pipefail
@@ -35,3 +36,12 @@ PLIST
 # "Ad-hoc" signature: lets macOS run it locally without a paid developer account.
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 echo "Built $APP"
+
+# Install: replace the copy in /Applications, so Launchpad/Dock always open the latest.
+# (Quits WildTick first if it's running; your sightings live in ~/Library, not in the app.)
+if [[ "${1:-}" != "--no-install" ]]; then
+    pkill -x WildTick 2>/dev/null && sleep 1 || true
+    rm -rf /Applications/WildTick.app
+    ditto "$APP" /Applications/WildTick.app
+    echo "Installed /Applications/WildTick.app"
+fi

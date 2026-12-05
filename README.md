@@ -14,9 +14,11 @@ you saw each one.
 Requires macOS 14+ and Swift (the free Xcode Command Line Tools are enough).
 
 ```bash
-./scripts/build-app.sh
-open build/WildTick.app
+./scripts/build-app.sh   # builds and installs into /Applications
+open /Applications/WildTick.app
 ```
+
+Use `./scripts/build-app.sh --no-install` to only build `build/WildTick.app`.
 
 ## Data
 

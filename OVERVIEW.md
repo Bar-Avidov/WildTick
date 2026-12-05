@@ -59,7 +59,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Views/LogSightingSheet.swift` | The sighting form (species, date, map location, notes) |
 | `Views/MapScreen.swift` | World map of photo pins, Drop Pin mode, place search, satellite |
 | `Views/ProgressScreen.swift` | Scoreboard: total, by order, countries, recent |
-| `scripts/build-app.sh` | Builds `build/WildTick.app` (with the icon) |
+| `scripts/build-app.sh` | Builds `build/WildTick.app` (with the icon) and installs it in /Applications (`--no-install` to skip) |
 | `scripts/make-icon.swift` | Draws the app icon in code (sunset safari, paw, green tick) |
 | `scripts/build-icon.sh` | Re-draws the icon → `Resources/AppIcon.icns` (only after editing the icon) |
 
