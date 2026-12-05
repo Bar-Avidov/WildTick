@@ -85,7 +85,7 @@ struct LogSightingSheet: View {
             }
             .padding(16)
         }
-        .frame(width: 640, height: 860)
+        .fitAboveDock(width: 640, idealHeight: 860)
         .onAppear {
             // Opened with a location but no park: name the spot.
             if let coordinate, park == nil, placeName.isEmpty { describe(coordinate) }
