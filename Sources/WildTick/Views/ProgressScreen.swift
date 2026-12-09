@@ -32,7 +32,13 @@ struct ProgressScreen: View {
                     StatTile(value: byOrder.filter { $0.seen > 0 }.count, label: "Orders", symbol: "square.stack.3d.up")
                 }
 
-                if !mine.isEmpty { yearListPanel(mine) }
+                if !mine.isEmpty {
+                    yearListPanel(mine)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Countries map").font(.headline)
+                        CountriesMap(counts: countryCounts(mine))
+                    }
+                }
 
                 badgesPanel
 
@@ -177,6 +183,11 @@ struct ProgressScreen: View {
     }
 
     // MARK: - Helpers
+
+    /// Country → number of species seen there (this group).
+    private func countryCounts(_ mine: [Sighting]) -> [String: Int] {
+        Dictionary(grouping: mine) { $0.country ?? "Unknown" }.mapValues { Set($0.map(\.speciesID)).count }
+    }
 
     /// Seen/total for every order, biggest orders first.
     private func orderStats(seen: Set<Int>) -> [(order: String, seen: Int, total: Int)] {
