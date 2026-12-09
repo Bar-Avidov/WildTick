@@ -80,7 +80,9 @@ struct JournalScreen: View {
             if nav.journalSelectedID == nil, let first = sightingStore.stays.first {
                 nav.journalSelectedID = first.visits.count > 1 ? first.id : first.visits[0].id
             }
+            reveal(nav.journalSelectedID)
         }
+        .onChange(of: nav.journalSelectedID) { _, id in reveal(id) }
         .sheet(item: $editingVisit) { visit in
             LogSightingSheet(editing: visit,
                              species: visit.speciesIDs.compactMap { speciesStore.byID[$0] },
@@ -182,6 +184,14 @@ struct JournalScreen: View {
                 StayRow(stay: stay).tag(stay.id)
             }
         }
+    }
+
+    /// Open the stay (and trip) holding a visit, so it shows selected in the list —
+    /// e.g. after "Open in Journal" on a species page.
+    private func reveal(_ id: String?) {
+        guard let id, let stay = sightingStore.stays.first(where: { s in s.visits.contains { $0.id == id } }) else { return }
+        if stay.visits.count > 1 { expanded.insert(stay.id) }
+        if let trip = tripStore.trip(containing: stay.start) { expanded.insert(trip.selectionID) }
     }
 
     private func expansion(_ id: String) -> Binding<Bool> {
@@ -411,6 +421,7 @@ struct VisitDetail: View {
     let delete: () -> Void
     @Environment(SpeciesStore.self) private var speciesStore
     @State private var changingSighting: Sighting?
+    @State private var confirmRemove: Sighting?
     @Environment(SightingStore.self) private var sightingStore
     @Environment(AppNavigation.self) private var nav
 
@@ -456,9 +467,38 @@ struct VisitDetail: View {
             .padding(20)
         }
         .sheet(item: $changingSighting) { ChangeSpeciesSheet(sighting: $0) }
+        .confirmationDialog("Delete this sighting?", isPresented: Binding(
+            get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } }),
+            presenting: confirmRemove) { sighting in
+            Button("Delete", role: .destructive) { sightingStore.delete(sighting) }
+        } message: { sighting in
+            Text("\(speciesStore.byID[sighting.speciesID]?.displayName ?? "This species") is removed from this day. The other species stay. This can't be undone.")
+        }
     }
 
     private func card(_ species: Species, sighting: Sighting) -> some View {
+        ZStack(alignment: .topTrailing) {
+            cardButton(species, sighting: sighting)
+            Menu {
+                Button("Open Species Page") { nav.cameFromExplore = false; nav.show(species: species.id) }
+                Button("Change Species…") { changingSighting = sighting }
+                Divider()
+                Button("Delete Sighting…", role: .destructive) { confirmRemove = sighting }
+            } label: {
+                Image(systemName: "ellipsis.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, .black.opacity(0.55))
+                    .font(.title3)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .padding(4)
+            .help("Change species or delete")
+        }
+    }
+
+    private func cardButton(_ species: Species, sighting: Sighting) -> some View {
         Button {
             nav.cameFromExplore = false
             nav.show(species: species.id)
@@ -479,7 +519,7 @@ struct VisitDetail: View {
         .contextMenu {
             Button("Open Species Page") { nav.cameFromExplore = false; nav.show(species: species.id) }
             Button("Change Species…") { changingSighting = sighting }
-            Button("Remove from This Visit", role: .destructive) { sightingStore.delete(sighting) }
+            Button("Delete Sighting…", role: .destructive) { confirmRemove = sighting }
         }
     }
 }

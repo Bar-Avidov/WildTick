@@ -192,34 +192,70 @@ struct SpeciesDetailView: View {
     }
 }
 
-/// One of your sightings, with "Wrong species?" (change it) and a right-click menu to delete it.
+/// One of your sightings. Click it to open that day in the Journal; the ⋯ menu
+/// (or right-click) changes the species or deletes it.
 struct SightingRow: View {
     let sighting: Sighting
     @Environment(SightingStore.self) private var sightingStore
+    @Environment(SpeciesStore.self) private var speciesStore
+    @Environment(AppNavigation.self) private var nav
     @State private var changing = false
+    @State private var confirmDelete = false
+    @State private var hovering = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "mappin.circle.fill").foregroundStyle(.red).font(.title3)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(sighting.displayPlace).fontWeight(.medium)
-                Text(sighting.date.formatted(date: .long, time: .omitted))
-                    .font(.caption).foregroundStyle(.secondary)
-                if !sighting.notes.isEmpty {
-                    Text(sighting.notes).font(.callout)
+            Button(action: openInJournal) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "mappin.circle.fill").foregroundStyle(.red).font(.title3)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(sighting.displayPlace).fontWeight(.medium)
+                        Text(sighting.date.formatted(date: .long, time: .omitted))
+                            .font(.caption).foregroundStyle(.secondary)
+                        if !sighting.notes.isEmpty {
+                            Text(sighting.notes).font(.callout)
+                        }
+                    }
+                    Spacer()
+                    Label("Open in Journal", systemImage: "book")
+                        .font(.caption).foregroundStyle(hovering ? Color.accentColor : .secondary)
                 }
+                .contentShape(Rectangle())
             }
-            Spacer()
-            Button("Wrong species?") { changing = true }
-                .buttonStyle(.link).font(.caption)
-                .help("Change this sighting to another species — keeps date, place and notes")
+            .buttonStyle(.plain)
+            .help("Open this day in the Journal")
+
+            Menu {
+                Button("Open in Journal", action: openInJournal)
+                Button("Change Species…") { changing = true }
+                Divider()
+                Button("Delete Sighting…", role: .destructive) { confirmDelete = true }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Change species or delete")
         }
         .padding(10)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .background(.quaternary.opacity(hovering ? 0.8 : 0.5), in: RoundedRectangle(cornerRadius: 8))
+        .onHover { hovering = $0 }
         .contextMenu {
+            Button("Open in Journal", action: openInJournal)
             Button("Change Species…") { changing = true }
-            Button("Delete Sighting", role: .destructive) { sightingStore.delete(sighting) }
+            Button("Delete Sighting…", role: .destructive) { confirmDelete = true }
         }
         .sheet(isPresented: $changing) { ChangeSpeciesSheet(sighting: sighting) }
+        .confirmationDialog("Delete this sighting?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) { sightingStore.delete(sighting) }
+        } message: {
+            Text("\(speciesStore.byID[sighting.speciesID]?.displayName ?? "This species") at \(sighting.displayPlace), \(sighting.date.formatted(date: .long, time: .omitted)). The other species of that day stay. This can't be undone.")
+        }
+    }
+
+    private func openInJournal() {
+        nav.journalSelectedID = Visit.key(for: sighting)
+        nav.screen = .journal
     }
 }
