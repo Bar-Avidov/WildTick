@@ -61,7 +61,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | Journal groups consecutive days (≤2 days apart) in the same area into a stay | A 4-day park visit inside a 3-month trip reads as one entry, with every spot on one map |
 | One current group (Mammals / Birds / Reptiles / Amphibians) for Species, Explore, Tree and Progress; the form's "recorded here" list starts on it but has its own group switch; Journal, Map and the species search in the form cover all groups | A day out has both a leopard and a hornbill; the lists stay focused. Checklists cover all four groups (each list has a `group`) |
 | Editing a day keeps each sighting's own pin unless you click the map | Several spots in a day are no longer flattened into one |
-| `Views/AboutSection.swift` | "About": the Wikipedia paragraph on the species page, with More/Less |
+| `Views/AboutSection.swift` | "About": Wikipedia summary (via iNaturalist), the article's infobox range map picture (Wikipedia API, cached in wikipedia-ranges.json, click to enlarge, credited) and an orange note when the article is about a different scientific name, naming the species iNaturalist files that name under now ("Open it") |
 | `Views/LookAlikesSection.swift` | "Often confused with" cards on the species page |
 | `Views/BrowseView.swift` | Species list with search, seen/not-seen and order filters |
 | `Views/SpeciesDetailView.swift` | One species: names/info left, photo top right; About (Wikipedia); range map; look-alikes; your sightings |
