@@ -4,6 +4,8 @@ import SwiftUI
 struct ProgressScreen: View {
     @Environment(SpeciesStore.self) private var speciesStore
     @Environment(SightingStore.self) private var sightingStore
+    @Environment(RarityStore.self) private var rarityStore
+    @State private var showAllBadges = false
 
     var body: some View {
         // Only the current group (switch it in the toolbar).
@@ -30,6 +32,10 @@ struct ProgressScreen: View {
                     StatTile(value: byOrder.filter { $0.seen > 0 }.count, label: "Orders", symbol: "square.stack.3d.up")
                 }
 
+                if !mine.isEmpty { yearListPanel(mine) }
+
+                badgesPanel
+
                 if mine.isEmpty {
                     ContentUnavailableView("No sightings yet", systemImage: "binoculars",
                                            description: Text("Open a species and press “I saw it!”, or drop a pin on the Map."))
@@ -50,6 +56,66 @@ struct ProgressScreen: View {
     }
 
     // MARK: - Panels
+
+    /// Year list: species seen each year in this group, and how many were new for you (lifers).
+    private func yearListPanel(_ mine: [Sighting]) -> some View {
+        let valid = mine.filter { Calendar.current.component(.year, from: $0.date) > 1900 }
+        var firstSeen: [Int: Date] = [:]
+        for s in valid.sorted(by: { $0.date < $1.date }) where firstSeen[s.speciesID] == nil { firstSeen[s.speciesID] = s.date }
+        let byYear = Dictionary(grouping: valid) { Calendar.current.component(.year, from: $0.date) }
+        let rows = byYear.map { year, list in
+            (year: year,
+             species: Set(list.map(\.speciesID)).count,
+             lifers: firstSeen.values.filter { Calendar.current.component(.year, from: $0) == year }.count)
+        }.sorted { $0.year > $1.year }
+        let maxCount = max(rows.map(\.species).max() ?? 1, 1)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Year lists").font(.headline)
+            ForEach(rows, id: \.year) { row in
+                HStack(spacing: 10) {
+                    Text(String(row.year)).font(.callout.monospacedDigit().weight(.semibold)).frame(width: 44, alignment: .leading)
+                    GeometryReader { geo in
+                        let w = geo.size.width
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.green.opacity(0.25))
+                                .frame(width: max(6, w * Double(row.species) / Double(maxCount)))
+                            Capsule().fill(Color.green)
+                                .frame(width: max(row.lifers > 0 ? 6 : 0, w * Double(row.lifers) / Double(maxCount)))
+                        }
+                    }
+                    .frame(height: 12)
+                    Text("\(row.species) species · \(row.lifers) new")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        .frame(width: 130, alignment: .trailing)
+                }
+            }
+            Text("Light bar: species seen that year. Dark: new for you (first time ever).")
+                .font(.caption).foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: 700, alignment: .leading)
+    }
+
+    /// Badges across all groups: earned first (newest first), then the closest ones.
+    private var badgesPanel: some View {
+        let badges = Badges.all(sightings: sightingStore.sightings, speciesStore: speciesStore, rarityStore: rarityStore)
+        let earned = badges.filter { $0.earned != nil }.count
+        let shown = showAllBadges ? badges : Array(badges.prefix(max(earned + 4, 12)))
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Badges").font(.headline)
+                Text("\(earned) of \(badges.count) earned · all groups").font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                if badges.count > shown.count || showAllBadges {
+                    Button(showAllBadges ? "Show fewer" : "Show all \(badges.count)") { showAllBadges.toggle() }
+                        .buttonStyle(.link)
+                }
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 8)], alignment: .leading, spacing: 12) {
+                ForEach(shown) { BadgeTile(badge: $0) }
+            }
+        }
+    }
 
     private func ordersPanel(_ stats: [(order: String, seen: Int, total: Int)]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
