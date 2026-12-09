@@ -75,6 +75,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Views/ProgressScreen.swift` | Scoreboard: total, year lists (species + new per year), countries map, badges, by order, countries, recent |
 | `Models/Badges.swift` | Badges worked out from sightings every time (all groups): species milestones, first of each group, countries/continents, Big Day, Big Year, rare/threatened, completed checklists — with date earned or progress |
 | `Services/CountryShapes.swift` + `Views/CountriesMapView.swift` | Countries map: Natural Earth 110m borders (public domain, ~840 KB, downloaded once to countries-110m.geojson), shaded by species count, click for count |
+| `Views/ChangeSpeciesSheet.swift` | Fix a wrong ID: swap one sighting's species, keeping date, pin, park, notes. Shows iNaturalist records within 50 km for the current species (warns at 0) and its same-family relatives recorded there. Opened from "Wrong species?" on the species page or the Journal card menu. Merges if that species is already in the visit |
 | `Services/TripStore.swift` + `Views/TripSheet.swift` | Trips: name + first/last day + notes in trips.json. Sightings aren't assigned — every stay starting inside the dates belongs to the trip |
 | `scripts/build-app.sh` | Builds `build/WildTick.app` (with the icon) and installs it in /Applications (`--no-install` to skip) |
 | `scripts/make-icon.swift` | Draws the app icon in code (sunset safari, paw, green tick) |

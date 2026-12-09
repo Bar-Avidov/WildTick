@@ -410,6 +410,7 @@ struct VisitDetail: View {
     let edit: () -> Void
     let delete: () -> Void
     @Environment(SpeciesStore.self) private var speciesStore
+    @State private var changingSighting: Sighting?
     @Environment(SightingStore.self) private var sightingStore
     @Environment(AppNavigation.self) private var nav
 
@@ -454,6 +455,7 @@ struct VisitDetail: View {
             }
             .padding(20)
         }
+        .sheet(item: $changingSighting) { ChangeSpeciesSheet(sighting: $0) }
     }
 
     private func card(_ species: Species, sighting: Sighting) -> some View {
@@ -476,6 +478,7 @@ struct VisitDetail: View {
         .help("Open \(species.displayName)")
         .contextMenu {
             Button("Open Species Page") { nav.cameFromExplore = false; nav.show(species: species.id) }
+            Button("Change Species…") { changingSighting = sighting }
             Button("Remove from This Visit", role: .destructive) { sightingStore.delete(sighting) }
         }
     }

@@ -192,10 +192,11 @@ struct SpeciesDetailView: View {
     }
 }
 
-/// One of your sightings, with a right-click menu to delete it.
+/// One of your sightings, with "Wrong species?" (change it) and a right-click menu to delete it.
 struct SightingRow: View {
     let sighting: Sighting
     @Environment(SightingStore.self) private var sightingStore
+    @State private var changing = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -209,11 +210,16 @@ struct SightingRow: View {
                 }
             }
             Spacer()
+            Button("Wrong species?") { changing = true }
+                .buttonStyle(.link).font(.caption)
+                .help("Change this sighting to another species — keeps date, place and notes")
         }
         .padding(10)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
         .contextMenu {
+            Button("Change Species…") { changing = true }
             Button("Delete Sighting", role: .destructive) { sightingStore.delete(sighting) }
         }
+        .sheet(isPresented: $changing) { ChangeSpeciesSheet(sighting: sighting) }
     }
 }
