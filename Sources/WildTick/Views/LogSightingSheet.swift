@@ -176,6 +176,15 @@ struct LogSightingSheet: View {
 
             MapReader { proxy in
                 Map(position: $camera) {
+                    // Your earlier spots (blue dots), so a second day at the same place gets the same pin.
+                    ForEach(earlierSpots) { spot in
+                        Annotation("", coordinate: spot.coordinate, anchor: .center) {
+                            Circle().fill(Color.blue).frame(width: 12, height: 12)
+                                .overlay(Circle().stroke(.white, lineWidth: 2))
+                                .shadow(radius: 1)
+                                .help("\(spot.title) · \(spot.subtitle)")
+                        }
+                    }
                     if let editing, !locationChanged {
                         // Editing: every species keeps its own pin.
                         ForEach(Array(editing.spots.enumerated()), id: \.offset) { _, spot in
@@ -192,7 +201,15 @@ struct LogSightingSheet: View {
                 .mapStyle(.hybrid(elevation: .realistic))
                 .mapControls { MapZoomStepper(); MapCompass() }
                 .onTapGesture { point in
-                    if let c = proxy.convert(point, from: .local) { setLocation(c) }
+                    // A click on (or right next to) a blue dot reuses that exact spot.
+                    if let spot = earlierSpots.first(where: { spot in
+                        guard let p = proxy.convert(spot.coordinate, to: .local) else { return false }
+                        return hypot(p.x - point.x, p.y - point.y) <= 10
+                    }) {
+                        use(spot)
+                    } else if let c = proxy.convert(point, from: .local) {
+                        setLocation(c)
+                    }
                 }
             }
             .frame(height: 260)
@@ -200,8 +217,21 @@ struct LogSightingSheet: View {
 
             Text(editing != nil && !locationChanged && (editing?.spots.count ?? 0) > 1
                  ? "Each species keeps its own pin. Click the map only to move all of them to one spot."
-                 : "Zoom in and click the exact spot — the field, the hill. The park is found automatically.")
+                 : "Zoom in and click the exact spot — the field, the hill. The park is found automatically."
+                   + (earlierSpots.isEmpty ? "" : " Blue dots are spots you used before: click one to use the exact same place."))
                 .font(.caption).foregroundStyle(.secondary)
+
+            if let near = nearestEarlierSpot {
+                HStack(spacing: 8) {
+                    Image(systemName: "mappin.circle.fill").foregroundStyle(.blue)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(Places.distance(near.metres)) from your spot “\(near.spot.title)”").font(.callout)
+                        Text(near.spot.subtitle).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Use that spot") { use(near.spot) }
+                }
+            }
 
             HStack {
                 TextField("Park / area", text: Binding(get: { area }, set: { area = $0; areaEdited = true }),
@@ -370,6 +400,69 @@ struct LogSightingSheet: View {
         let q = placeQuery
         guard !q.isEmpty else { return }
         Task { placeResults = await Places.search(q) }
+    }
+
+    // MARK: - Earlier spots
+
+    /// A place you logged sightings at before (one per exact pin), to reuse.
+    struct EarlierSpot: Identifiable {
+        let id: String
+        let coordinate: CLLocationCoordinate2D
+        let label: String
+        let area: String
+        let country: String?
+        let dates: [Date]
+        let species: Int
+
+        var title: String { label.isEmpty ? (area.isEmpty ? "Unnamed spot" : area) : label }
+        var subtitle: String {
+            let days = dates.count == 1 ? dates[0].formatted(date: .abbreviated, time: .omitted)
+                : "\(dates.count) days, last \(dates.max()!.formatted(date: .abbreviated, time: .omitted))"
+            let place = area.isEmpty || area == label ? "" : "\(area) · "
+            return "\(place)\(days) · \(species) species"
+        }
+    }
+
+    /// Every distinct pin you've used (all groups), except this visit's own sightings when editing.
+    private var earlierSpots: [EarlierSpot] {
+        let own = Set(editing?.sightings.map(\.id) ?? [])
+        let groups = Dictionary(grouping: sightingStore.sightings.filter { !own.contains($0.id) }) {
+            String(format: "%.5f,%.5f", $0.latitude, $0.longitude)
+        }
+        return groups.map { key, list in
+            let latest = list.max { $0.date < $1.date }!
+            let days = Set(list.map { Calendar.current.startOfDay(for: $0.date) })
+            return EarlierSpot(id: key, coordinate: latest.coordinate, label: latest.placeName,
+                               area: latest.area ?? "", country: latest.country,
+                               dates: Array(days), species: Set(list.map(\.speciesID)).count)
+        }
+    }
+
+    /// The closest earlier spot within 1 km of the pin — unless the pin is already on it.
+    private var nearestEarlierSpot: (spot: EarlierSpot, metres: Double)? {
+        guard let coordinate, locationChanged || editing == nil else { return nil }
+        let here = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        let best = earlierSpots
+            .map { ($0, here.distance(from: CLLocation(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude))) }
+            .min { $0.1 < $1.1 }
+        guard let best, best.1 <= 1000, best.1 >= 1 else { return nil }
+        return (best.0, best.1)
+    }
+
+    /// Put the pin exactly on an earlier spot, with its park, label and country.
+    private func use(_ spot: EarlierSpot) {
+        if let park, !park.region.contains(spot.coordinate) { self.park = nil }
+        coordinate = spot.coordinate
+        locationChanged = true
+        area = spot.area
+        areaEdited = !spot.area.isEmpty
+        placeName = spot.label
+        labelEdited = true
+        country = spot.country
+        if spot.area.isEmpty || spot.country == nil {
+            // Old sighting without park/country: look them up (keeps the label).
+            describe(spot.coordinate)
+        }
     }
 
     private func setLocation(_ c: CLLocationCoordinate2D) {
