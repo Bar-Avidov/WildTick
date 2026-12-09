@@ -40,6 +40,8 @@ struct LogSightingSheet: View {
     /// or a 15 km circle around the pin.
     @State private var park: ExploreTarget?
     @State private var showAllSuggestions = false
+    /// Which group "Recorded here" lists — starts as the toolbar's group, switchable in the form.
+    @State private var suggestGroup: SpeciesGroup?
     @FocusState private var searchFocused: Bool
     /// Set when editing a visit from the Journal: its sightings are updated, not duplicated.
     private var editing: Visit?
@@ -132,10 +134,11 @@ struct LogSightingSheet: View {
                                                     span: .init(latitudeDelta: 0.25, longitudeDelta: 0.25)))
             }
         }
-        .task(id: suggestionTarget?.key) {   // key ignores the place name, so typing it doesn't reload
-            if let target = suggestionTarget {
+        // Key ignores the place name, so typing it doesn't reload.
+        .task(id: "\(suggestionTarget?.key ?? "")|\(currentSuggestGroup.id)") {
+            if let target = suggestionTarget, speciesStore.isLoaded(currentSuggestGroup) {
                 showAllSuggestions = false
-                await exploreStore.loadSpecies(in: target, groupID: speciesStore.group.id)
+                await exploreStore.loadSpecies(in: target, groupID: currentSuggestGroup.id)
             }
         }
     }
@@ -325,11 +328,23 @@ struct LogSightingSheet: View {
 
     // MARK: - Recorded here (tick to add)
 
+    private var currentSuggestGroup: SpeciesGroup { suggestGroup ?? speciesStore.group }
+
     @ViewBuilder private var suggestionsSection: some View {
         let title = park.map { "Recorded in \($0.title)" } ?? "Recorded within 15 km on iNaturalist"
         Section {
-            if let target = suggestionTarget {
-                let key = target.key
+            Picker("Group", selection: Binding(get: { currentSuggestGroup }, set: { suggestGroup = $0 })) {
+                ForEach(SpeciesGroup.all) { g in
+                    Label(g.name, systemImage: g.symbol).tag(g)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            if !speciesStore.isLoaded(currentSuggestGroup) {
+                Text("\(currentSuggestGroup.name) aren't downloaded yet — pick them once in the toolbar switch, then they show here.")
+                    .foregroundStyle(.secondary)
+            } else if let target = suggestionTarget {
+                let key = ExploreStore.speciesKey(target, groupID: currentSuggestGroup.id)
                 let seen = sightingStore.seenSpeciesIDs
                 let all = (exploreStore.speciesCounts[key] ?? [])
                     .compactMap { c in speciesStore.byID[c.taxonID].map { (species: $0, count: c.count) } }
@@ -340,7 +355,7 @@ struct LogSightingSheet: View {
                 } else if let error = exploreStore.errors[key] {
                     Text(error).foregroundStyle(.secondary)
                 } else if all.isEmpty {
-                    Text("No \(speciesStore.group.name.lowercased()) recorded here on iNaturalist — add species by name above.")
+                    Text("No \(currentSuggestGroup.name.lowercased()) recorded here on iNaturalist — add species by name above.")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(shown, id: \.species.id) { item in
@@ -352,7 +367,7 @@ struct LogSightingSheet: View {
                     }
                 }
             } else {
-                Text("Set the location first — then every \(speciesStore.group.name.lowercased().dropLast()) recorded there appears here to tick.")
+                Text("Set the location first — then every \(currentSuggestGroup.name.lowercased().dropLast()) recorded there appears here to tick.")
                     .foregroundStyle(.secondary)
             }
         } header: {

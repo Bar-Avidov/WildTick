@@ -132,8 +132,11 @@ final class ExploreStore {
 
     // MARK: Species in a place
 
+    /// Cache key for a place's species list: place + group (mammals and reptiles are separate lists).
+    static func speciesKey(_ target: ExploreTarget, groupID: Int) -> String { "\(target.key)|g\(groupID)" }
+
     func loadSpecies(in target: ExploreTarget, groupID: Int) async {
-        let key = target.key
+        let key = Self.speciesKey(target, groupID: groupID)
         guard speciesCounts[key] == nil, !loading.contains(key) else { return }
         loading.insert(key); errors[key] = nil
         defer { loading.remove(key) }

@@ -34,7 +34,7 @@ struct ExploreScreen: View {
                 }
             }
         }
-        .task(id: nav.exploreTarget) {
+        .task(id: "\(nav.exploreTarget?.key ?? "")|\(speciesStore.group.id)") {
             if let target = nav.exploreTarget {
                 await exploreStore.loadSpecies(in: target, groupID: speciesStore.group.id)
             }
@@ -126,7 +126,7 @@ struct ExploreScreen: View {
     }
 
     @ViewBuilder private func speciesList(for target: ExploreTarget) -> some View {
-        let key = target.key
+        let key = ExploreStore.speciesKey(target, groupID: speciesStore.group.id)
         let seen = sightingStore.seenSpeciesIDs
         // Only species in our (living, wild) list; keep iNaturalist's most-observed-first order.
         let all = (exploreStore.speciesCounts[key] ?? [])

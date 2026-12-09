@@ -59,7 +59,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | Visits aren't stored — they're worked out from sightings (same day + same place name) | Nothing can get out of step; editing a visit just updates its sightings together (one save) |
 | Log the exact pin; the park is found from it (Apple Maps "area of interest", nature names only — not malls or business parks), else an area you used within 5 km, else the town. Editable | You click the field or hill you remember; the app groups it under "Torres del Paine" for you |
 | Journal groups consecutive days (≤2 days apart) in the same area into a stay | A 4-day park visit inside a 3-month trip reads as one entry, with every spot on one map |
-| One current group (Mammals / Birds / Reptiles / Amphibians) for Species, Explore, Tree, Progress and the "recorded here" list; Journal, Map and the species search in the form cover all groups | A day out has both a leopard and a hornbill; the lists stay focused. Checklists cover all four groups (each list has a `group`) |
+| One current group (Mammals / Birds / Reptiles / Amphibians) for Species, Explore, Tree and Progress; the form's "recorded here" list starts on it but has its own group switch; Journal, Map and the species search in the form cover all groups | A day out has both a leopard and a hornbill; the lists stay focused. Checklists cover all four groups (each list has a `group`) |
 | Editing a day keeps each sighting's own pin unless you click the map | Several spots in a day are no longer flattened into one |
 | `Views/AboutSection.swift` | "About": the Wikipedia paragraph on the species page, with More/Less |
 | `Views/LookAlikesSection.swift` | "Often confused with" cards on the species page |
