@@ -22,6 +22,8 @@ struct Checklist: Identifiable {
     let emoji: String
     let rule: Rule
     var exclude: Set<String> = []   // scientific names to leave out (domestic animals)
+    /// Which group's species it's made of.
+    var group: SpeciesGroup = .mammals
 }
 
 /// One tickable entry of a checklist.
@@ -40,11 +42,11 @@ extension Checklist {
         switch rule {
         case .families(let families):
             let wanted = Set(families)
-            return store.species(in: .mammals)
+            return store.species(in: group)
                 .filter { wanted.contains($0.family ?? "") && !exclude.contains($0.scientificName) }
                 .map { ChecklistItem(id: String($0.id), name: $0.displayName, detail: $0.scientificName, species: [$0]) }
         case .slots(let slots):
-            let byName = Dictionary(store.species(in: .mammals).map { ($0.scientificName, $0) }, uniquingKeysWith: { a, _ in a })
+            let byName = Dictionary(store.species(in: group).map { ($0.scientificName, $0) }, uniquingKeysWith: { a, _ in a })
             return slots.map { slot in
                 let options = slot.scientificNames.compactMap { byName[$0] }
                 let detail = options.count > 1
@@ -101,5 +103,85 @@ extension Checklist {
                   rule: .families(["Hyaenidae"])),
         Checklist(id: "pangolins", title: "Pangolins", subtitle: "The world's most trafficked mammals", emoji: "🐾",
                   rule: .families(["Manidae"])),
+
+        // MARK: Birds
+        Checklist(id: "owls", title: "Owls", subtitle: "Every owl and barn owl on Earth", emoji: "🦉",
+                  rule: .families(["Strigidae", "Tytonidae"]), group: .birds),
+        Checklist(id: "giant-raptors", title: "Giant Raptors", subtitle: "The mightiest eagles, vultures and condors", emoji: "🦅",
+                  rule: .slots([
+                      .init(name: "Harpy Eagle", scientificNames: ["Harpia harpyja"]),
+                      .init(name: "Philippine Eagle", scientificNames: ["Pithecophaga jefferyi"]),
+                      .init(name: "Steller's Sea-Eagle", scientificNames: ["Haliaeetus pelagicus"]),
+                      .init(name: "Martial Eagle", scientificNames: ["Polemaetus bellicosus"]),
+                      .init(name: "Crowned Eagle", scientificNames: ["Stephanoaetus coronatus"]),
+                      .init(name: "Golden Eagle", scientificNames: ["Aquila chrysaetos"]),
+                      .init(name: "Bald Eagle", scientificNames: ["Haliaeetus leucocephalus"]),
+                      .init(name: "Bearded Vulture", scientificNames: ["Gypaetus barbatus"]),
+                      .init(name: "Andean Condor", scientificNames: ["Vultur gryphus"]),
+                      .init(name: "California Condor", scientificNames: ["Gymnogyps californianus"]),
+                      .init(name: "Secretarybird", scientificNames: ["Sagittarius serpentarius"]),
+                  ]), group: .birds),
+        Checklist(id: "kingfishers", title: "Kingfishers", subtitle: "Kingfishers and kookaburras", emoji: "🐦",
+                  rule: .families(["Alcedinidae"]), group: .birds),
+        Checklist(id: "bee-eaters-rollers", title: "Bee-eaters & Rollers", subtitle: "The most colourful birds of the savanna", emoji: "🌈",
+                  rule: .families(["Meropidae", "Coraciidae"]), group: .birds),
+        Checklist(id: "hornbills", title: "Hornbills", subtitle: "From ground hornbills to great hornbills", emoji: "🐦‍⬛",
+                  rule: .families(["Bucerotidae", "Bucorvidae"]), group: .birds),
+        Checklist(id: "birds-of-paradise", title: "Birds of Paradise", subtitle: "New Guinea's dancers", emoji: "🪶",
+                  rule: .families(["Paradisaeidae"]), group: .birds),
+        Checklist(id: "toucans", title: "Toucans", subtitle: "Toucans, aracaris and toucanets", emoji: "🦜",
+                  rule: .families(["Ramphastidae"]), group: .birds),
+        Checklist(id: "trogons", title: "Trogons & Quetzals", subtitle: "Jewels of the tropical forest", emoji: "💚",
+                  rule: .families(["Trogonidae"]), group: .birds),
+        Checklist(id: "pittas", title: "Pittas", subtitle: "Shy, dazzling ground birds", emoji: "💎",
+                  rule: .families(["Pittidae"]), group: .birds),
+        Checklist(id: "penguins", title: "Penguins", subtitle: "All the world's penguins", emoji: "🐧",
+                  rule: .families(["Spheniscidae"]), group: .birds),
+        Checklist(id: "flamingos", title: "Flamingos", subtitle: "All six flamingos", emoji: "🦩",
+                  rule: .families(["Phoenicopteridae"]), group: .birds),
+        Checklist(id: "cranes", title: "Cranes", subtitle: "Dancing cranes of the world", emoji: "🕊️",
+                  rule: .families(["Gruidae"]), group: .birds),
+        Checklist(id: "storks", title: "Storks", subtitle: "Marabou, saddle-bill, jabiru and more", emoji: "🪿",
+                  rule: .families(["Ciconiidae"]), group: .birds),
+        Checklist(id: "ratites", title: "Ostriches, Emus & Kiwis", subtitle: "The great flightless birds", emoji: "🦤",
+                  rule: .families(["Struthionidae", "Casuariidae", "Dromaiidae", "Rheidae", "Apterygidae"]), group: .birds),
+
+        // MARK: Reptiles
+        Checklist(id: "reptile-giants", title: "Reptile Giants", subtitle: "The biggest lizards, snakes, crocs and turtles", emoji: "🦖",
+                  rule: .slots([
+                      .init(name: "Komodo Dragon", scientificNames: ["Varanus komodoensis"]),
+                      .init(name: "Saltwater Crocodile", scientificNames: ["Crocodylus porosus"]),
+                      .init(name: "Nile Crocodile", scientificNames: ["Crocodylus niloticus"]),
+                      .init(name: "Gharial", scientificNames: ["Gavialis gangeticus"]),
+                      .init(name: "Green Anaconda", scientificNames: ["Eunectes murinus"]),
+                      .init(name: "Reticulated Python", scientificNames: ["Malayopython reticulatus"]),
+                      .init(name: "King Cobra", scientificNames: ["Ophiophagus hannah"]),
+                      .init(name: "Leatherback Sea Turtle", scientificNames: ["Dermochelys coriacea"]),
+                      .init(name: "Giant Tortoise", scientificNames: ["Chelonoidis niger", "Aldabrachelys gigantea"]),
+                  ]), group: .reptiles),
+        Checklist(id: "crocodilians", title: "Crocodiles & Alligators", subtitle: "Every crocodile, alligator, caiman and gharial", emoji: "🐊",
+                  rule: .families(["Crocodylidae", "Alligatoridae", "Gavialidae"]), group: .reptiles),
+        Checklist(id: "sea-turtles", title: "Sea Turtles", subtitle: "All seven sea turtles", emoji: "🐢",
+                  rule: .families(["Cheloniidae", "Dermochelyidae"]), group: .reptiles),
+        Checklist(id: "tortoises", title: "Tortoises", subtitle: "Land tortoises, from tiny to giant", emoji: "🐢",
+                  rule: .families(["Testudinidae"]), group: .reptiles),
+        Checklist(id: "chameleons", title: "Chameleons", subtitle: "Madagascar, Africa and beyond", emoji: "🦎",
+                  rule: .families(["Chamaeleonidae"]), group: .reptiles),
+        Checklist(id: "monitors", title: "Monitor Lizards", subtitle: "Komodo dragon and its relatives", emoji: "🦎",
+                  rule: .families(["Varanidae"]), group: .reptiles),
+        Checklist(id: "pythons-boas", title: "Pythons & Boas", subtitle: "The great constrictors", emoji: "🐍",
+                  rule: .families(["Pythonidae", "Boidae"]), group: .reptiles),
+
+        // MARK: Amphibians
+        Checklist(id: "poison-frogs", title: "Poison Dart Frogs", subtitle: "Tiny, bright and toxic", emoji: "🐸",
+                  rule: .families(["Dendrobatidae"]), group: .amphibians),
+        Checklist(id: "glass-frogs", title: "Glass Frogs", subtitle: "See-through frogs of the Neotropics", emoji: "🔍",
+                  rule: .families(["Centrolenidae"]), group: .amphibians),
+        Checklist(id: "giant-salamanders", title: "Giant Salamanders", subtitle: "Hellbender and the Asian giants", emoji: "🦎",
+                  rule: .families(["Cryptobranchidae"]), group: .amphibians),
+        Checklist(id: "horned-frogs", title: "Horned Frogs", subtitle: "The big-mouthed 'Pac-Man' frogs", emoji: "🐸",
+                  rule: .families(["Ceratophryidae"]), group: .amphibians),
+        Checklist(id: "newts", title: "Newts & True Salamanders", subtitle: "Fire salamanders, crested newts and more", emoji: "🔥",
+                  rule: .families(["Salamandridae"]), group: .amphibians),
     ]
 }

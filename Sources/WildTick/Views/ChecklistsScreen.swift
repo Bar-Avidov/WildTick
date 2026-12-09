@@ -26,14 +26,26 @@ struct ChecklistsScreen: View {
             Text("Checklists").font(.title.bold())
             Text("Themed lists to complete. Click a list to see what's left.")
                 .foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], spacing: 16) {
-                ForEach(Checklist.all) { checklist in
-                    let items = checklist.items(in: speciesStore)
-                    let done = items.filter { $0.isSeen(seen) }.count
-                    Button { openChecklistID = checklist.id } label: {
-                        ChecklistCard(checklist: checklist, done: done, total: items.count)
+            // One section per group, the group chosen in the toolbar first.
+            let groups = [speciesStore.group] + SpeciesGroup.all.filter { $0 != speciesStore.group }
+            ForEach(groups) { group in
+                let lists = Checklist.all.filter { $0.group == group }
+                if !lists.isEmpty {
+                    Label(group.name, systemImage: group.symbol).font(.title3.bold()).padding(.top, 8)
+                    if !speciesStore.isLoaded(group) {
+                        Text("Open \(group.name) once (toolbar switch) to download them — then these lists fill in.")
+                            .font(.callout).foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], spacing: 16) {
+                        ForEach(lists) { checklist in
+                            let items = checklist.items(in: speciesStore)
+                            let done = items.filter { $0.isSeen(seen) }.count
+                            Button { openChecklistID = checklist.id } label: {
+                                ChecklistCard(checklist: checklist, done: done, total: items.count)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
             }
         }
