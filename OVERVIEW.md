@@ -70,7 +70,7 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Views/SearchBox.swift` | The one search box used everywhere: 🔍 + text + ✕, click anywhere in it to type |
 | `Views/FitAboveDock.swift` | `.fitAboveDock(...)`: pop-up sheets size themselves to end above the Dock — use it for every sheet |
 | `Views/JournalScreen.swift` | Journal (⌘7): stays (consecutive days in one park) → days, by year, searchable; a stay = all its spots on one map + all species; a day = its spots, notes, species; edit / add species / delete |
-| `Views/LogSightingSheet.swift` | The sighting form: one date + place, many species — "Add a species by name" box (Return adds the top result), "Your list", then "Recorded here" (iNaturalist) to tick; ⌘Return saves one sighting per species Map shows your earlier spots as blue dots (click = exact same pin, park, label); a pin within 1 km of one offers "Use that spot". |
+| `Views/LogSightingSheet.swift` | The sighting form: one date + place, many species — "Add a species by name" box (Return adds the top result), "Your list", then "Recorded here" (iNaturalist) to tick; ⌘Return saves one sighting per species. Map shows your earlier spots as blue dots (click = exact same pin, park, label); a pin within 1 km of one offers "Use that spot". |
 | `Views/MapScreen.swift` | World map of photo pins, Drop Pin mode, place search, satellite |
 | `Views/ProgressScreen.swift` | Scoreboard: total, year lists (species + new per year), countries map, badges, by order, countries, recent |
 | `Models/Badges.swift` | Badges worked out from sightings every time (all groups): species milestones, first of each group, countries/continents, Big Day, Big Year, rare/threatened, completed checklists — with date earned or progress |
