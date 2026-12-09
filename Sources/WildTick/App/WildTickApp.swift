@@ -13,6 +13,7 @@ struct WildTickApp: App {
     @State private var wikiStore = WikiStore()
     @State private var rarityStore = RarityStore()
     @State private var countryShapes = CountryShapes()
+    @State private var tripStore = TripStore()
 
     var body: some Scene {
         WindowGroup("WildTick") {
@@ -26,6 +27,7 @@ struct WildTickApp: App {
                 .environment(wikiStore)
                 .environment(rarityStore)
                 .environment(countryShapes)
+                .environment(tripStore)
                 .frame(minWidth: 1000, minHeight: 650)
                 .task {
                     await speciesStore.load()

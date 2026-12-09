@@ -53,13 +53,13 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Views/ContentView.swift` | Window layout: group switch 🐾/🐦/🦎/💧 (⌥⌘1–4) + seen count, screen switch (⌘1–7: Species · Map · Explore · Checklists · Tree · Progress · Journal), "+" Log Sightings (⇧⌘N) + current screen; first-run download screen |
 | `Views/TreeScreen.swift` | Cladogram of the orders; green = branches you've seen; click to browse |
 | `Views/ExploreScreen.swift` | "What could I see here?": park search, species most-observed first, park overview map; click a species → `ParkSightingsSection` (its sightings there) + "Open species page" button |
-| `Views/ChecklistsScreen.swift` | Checklist cards with progress; open one to tick through it |
+| `Views/ChecklistsScreen.swift` | Checklist cards with progress, one section per group (current group first); open one to tick through it |
 | `Models/Rarity.swift` | Rarity 1–5 (Common → Very rare): formula + the ◆◆◆◇◇ badge |
 | Log a whole visit at once (toolbar "+" ⇧⌘N, Explore "I was here", species page, map pin) | A safari day = 20 species at one place and date; ticking from what's recorded there beats typing 20 names. Saved as separate sightings, so everything else (lists, map, progress) just works |
 | Visits aren't stored — they're worked out from sightings (same day + same place name) | Nothing can get out of step; editing a visit just updates its sightings together (one save) |
 | Log the exact pin; the park is found from it (Apple Maps "area of interest", nature names only — not malls or business parks), else an area you used within 5 km, else the town. Editable | You click the field or hill you remember; the app groups it under "Torres del Paine" for you |
 | Journal groups consecutive days (≤2 days apart) in the same area into a stay | A 4-day park visit inside a 3-month trip reads as one entry, with every spot on one map |
-| One current group (Mammals / Birds / Reptiles / Amphibians) for Species, Explore, Tree, Progress and the "recorded here" list; Journal, Map and the species search in the form cover all groups | A day out has both a leopard and a hornbill; the lists stay focused. Checklists are mammal lists for now |
+| One current group (Mammals / Birds / Reptiles / Amphibians) for Species, Explore, Tree, Progress and the "recorded here" list; Journal, Map and the species search in the form cover all groups | A day out has both a leopard and a hornbill; the lists stay focused. Checklists cover all four groups (each list has a `group`) |
 | Editing a day keeps each sighting's own pin unless you click the map | Several spots in a day are no longer flattened into one |
 | `Views/AboutSection.swift` | "About": the Wikipedia paragraph on the species page, with More/Less |
 | `Views/LookAlikesSection.swift` | "Often confused with" cards on the species page |
@@ -72,7 +72,10 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 | `Views/JournalScreen.swift` | Journal (⌘7): stays (consecutive days in one park) → days, by year, searchable; a stay = all its spots on one map + all species; a day = its spots, notes, species; edit / add species / delete |
 | `Views/LogSightingSheet.swift` | The sighting form: one date + place, many species — "Add a species by name" box (Return adds the top result), "Your list", then "Recorded here" (iNaturalist) to tick; ⌘Return saves one sighting per species |
 | `Views/MapScreen.swift` | World map of photo pins, Drop Pin mode, place search, satellite |
-| `Views/ProgressScreen.swift` | Scoreboard: total, by order, countries, recent |
+| `Views/ProgressScreen.swift` | Scoreboard: total, year lists (species + new per year), countries map, badges, by order, countries, recent |
+| `Models/Badges.swift` | Badges worked out from sightings every time (all groups): species milestones, first of each group, countries/continents, Big Day, Big Year, rare/threatened, completed checklists — with date earned or progress |
+| `Services/CountryShapes.swift` + `Views/CountriesMapView.swift` | Countries map: Natural Earth 110m borders (public domain, ~840 KB, downloaded once to countries-110m.geojson), shaded by species count, click for count |
+| `Services/TripStore.swift` + `Views/TripSheet.swift` | Trips: name + first/last day + notes in trips.json. Sightings aren't assigned — every stay starting inside the dates belongs to the trip |
 | `scripts/build-app.sh` | Builds `build/WildTick.app` (with the icon) and installs it in /Applications (`--no-install` to skip) |
 | `scripts/make-icon.swift` | Draws the app icon in code (sunset safari, paw, green tick) |
 | `scripts/build-icon.sh` | Re-draws the icon → `Resources/AppIcon.icns` (only after editing the icon) |
@@ -130,7 +133,9 @@ with *where* and *when*, so the life list doubles as a **world map of your trave
 - [x] Log many species at once (same place and date), ticking from species recorded there
 - [x] Journal: all visits (date + place), edit date/place/notes/species, add species, delete
 - [x] Exact spots with automatic park detection; Journal groups days in the same park
-- [ ] Trips (named date ranges, e.g. "South America 2025") above parks in the Journal
+- [x] Trips (named date ranges) above parks in the Journal, with trip map, species and "new for you"
+- [x] Checklists for birds, reptiles and amphibians (26 new)
+- [x] Year lists, badges, countries map
 - [x] Conservation status badges + "Threatened" filter
 - [x] Look-alike species on each species page
 - [x] Themed checklists (13 lists)
