@@ -1,10 +1,10 @@
 # WildTick
 
 A native macOS app for wildlife photographers and naturalists: a **tick list of
-every species on Earth**: mammals, birds and reptiles so far, plus a **world map** of where
+every species on Earth**: mammals, birds, reptiles and amphibians so far, plus a **world map** of where
 you saw each one.
 
-- Browse ~6,700 mammals, ~11,000 birds and ~12,600 reptiles with photos, common and scientific names
+- Browse ~6,700 mammals, ~11,000 birds, ~12,600 reptiles and ~9,000 amphibians with photos, common and scientific names
 - Tick off a species by logging a sighting: date, place on the map, notes
 - See every sighting as a pin on a world map (standard, satellite or hybrid)
 - Track your progress: species seen, by order, by country

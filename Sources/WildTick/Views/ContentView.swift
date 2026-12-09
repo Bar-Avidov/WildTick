@@ -109,7 +109,7 @@ struct ContentView: View {
         .disabled(speciesStore.state != .loaded)
     }
 
-    /// Left of the toolbar: 🐾 | 🐦 | 🦎 group switch (⌥⌘1–3), then "42 / 6,880" seen in that group.
+    /// Left of the toolbar: 🐾 | 🐦 | 🦎 | 💧 group switch (⌥⌘1–4), then "42 / 6,880" seen in that group.
     /// Every screen shows the chosen group; the Journal and Map always show all your sightings.
     private var seenCounter: some View {
         HStack(spacing: 8) {
@@ -120,8 +120,8 @@ struct ContentView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 110)
-            .help("Mammals, birds or reptiles (⌥⌘1–3)")
+            .frame(width: 150)
+            .help("Mammals, birds, reptiles or amphibians (⌥⌘1–4)")
 
             Text(speciesStore.state == .loaded
                  ? "\(speciesStore.inCurrentGroup(sightingStore.seenSpeciesIDs).count) / \(speciesStore.species.count.formatted())"
